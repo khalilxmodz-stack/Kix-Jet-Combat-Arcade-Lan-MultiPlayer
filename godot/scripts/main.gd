@@ -335,6 +335,7 @@ func _check_ground_contact() -> void:
 		plane.global_position.y = 0.35
 		speed = 0.0
 		throttle = 0.0
+		restart_button.visible = true
 		status_label.text = "LANDED SAFELY  |  PRESS RESTART TO FLY"
 	elif not on_runway or not gear_down or has_flown:
 		_crash("GROUND IMPACT")
