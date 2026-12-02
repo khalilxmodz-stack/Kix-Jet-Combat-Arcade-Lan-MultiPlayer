@@ -375,7 +375,8 @@ static void addText(std::vector<GLfloat>& v,const char* text,float x,float y,flo
             case 'G': return 0x3D; case 'B': return 0x7C; case 'M': return 0x37;
             case 'C': return 0x39; case 'O': return 0x3F; case 'K': return 0x75;
             case 'W': return 0x2A; case 'R': return 0x73; case 'N': return 0x54;
-            case 'F': return 0x71;
+            case 'F': return 0x71; case 'E': return 0x79; case 'I': return 0x06;
+            case 'V': return 0x1C; case 'U': return 0x3E;
             default: return 0;
         }
     };
