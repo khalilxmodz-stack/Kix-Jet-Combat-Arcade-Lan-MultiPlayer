@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <vector>
 #include <string>
+#include <cstdio>
 #include <time.h>
 #include <cstdint>
 
@@ -50,7 +51,7 @@ static void batch(Engine&e,const std::vector<float>&v,float r,float g,float b,GL
  if(v.empty())return;glUseProgram(e.program);glUniform4f(e.colorLoc,r,g,b,alpha);glEnableVertexAttribArray(0);glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,v.data());glDrawArrays(mode,0,(GLsizei)(v.size()/2));glDisableVertexAttribArray(0);
 }
 static void text(std::vector<float>&v,const char*s,float x,float y,float scale){
- static const unsigned char font[36][5]={
+ static const unsigned char font[42][5]={
  {62,81,73,69,62},{0,66,127,64,0},{66,97,81,73,70},{33,65,69,75,49},{24,20,18,127,16},{39,69,69,69,57},{60,74,73,73,48},{1,113,9,5,3},{54,73,73,73,54},{6,73,73,41,30},
  {126,17,17,17,126},{127,73,73,73,54},{62,65,65,65,34},{127,65,65,34,28},{127,73,73,73,65},{127,9,9,9,1},{62,65,73,73,122},{127,8,8,8,127},{0,65,127,65,0},{32,64,65,63,1},{127,8,20,34,65},{127,64,64,64,64},{127,2,12,2,127},{127,4,8,16,127},{62,65,65,65,62},{127,9,9,9,6},{62,65,81,33,94},{127,9,25,41,70},{70,73,73,73,49},{1,1,127,1,1},{63,64,64,64,63},{31,32,64,32,31},{63,64,56,64,63},{99,20,8,20,99},{7,8,112,8,7},{97,81,73,69,67},
  {0,0,0,0,0},{8,8,8,8,8},{0,96,96,0,0},{8,20,34,65,0},{62,65,65,65,62},{127,127,127,127,127}};
@@ -104,8 +105,7 @@ static void drawHUD(Engine&e){
  button(ui,.57f,.35f,.34f,.14f);button(ui,.57f,.16f,.34f,.14f);button(ui,.57f,-.03f,.34f,.14f);button(ui,.57f,-.22f,.34f,.14f);button(ui,.57f,-.41f,.34f,.14f);
  text(labels,"BOOST",.65f,.405f,.014f);text(labels,"AIRBRAKE",.61f,.215f,.012f);text(labels,"FLAPS",.66f,.025f,.014f);text(labels,"FIRE",.68f,-.165f,.014f);text(labels,"FLARE",.65f,-.355f,.014f);
  // speed and state readout
- char buf[32];int kmh=(int)(e.speed*3.6f);snprintf(buf,sizeof(buf),"%03d",kmh);text(digits,-.82f,.745f,.023f); // placeholder labels
- text(digits,buf,-.55f,.735f,.018f);
+ char buf[32];int kmh=(int)(e.speed*3.6f);snprintf(buf,sizeof(buf),"%03d",kmh);text(digits,buf,-.55f,.735f,.018f);
  int pct=(int)(e.speed/e.maxSpeed*100);snprintf(buf,sizeof(buf),"%02d%%",pct);text(labels,"SPD PROGRESS",-.86f,.625f,.010f);text(labels,buf,.66f,.625f,.012f);
  text(labels,e.boost?"AB ON":"AB OFF",-.86f,.53f,.012f);text(labels,e.airbrake?"BRAKE ON":"BRAKE OFF",-.86f,.48f,.012f);text(labels,e.flaps?"FLAPS ON":"FLAPS OFF",-.86f,.43f,.012f);
  text(labels,"CAM +/-",-.86f,.36f,.011f);
