@@ -255,6 +255,7 @@ static Vec3 upOf(const Engine& e){
 }
 static void updateFlight(Engine& e,float dt){
     dt=clampf(dt,0.001f,0.04f);
+    if(e.crashed){e.afterburner=false;e.speed=0;e.velocity={0,0,0};e.crashFlash+=dt;return;}
     float inputRoll=-e.stickX;
     float inputPitch=-e.stickY;
     float authority=clampf(e.speed/75.0f,0.35f,1.15f);
