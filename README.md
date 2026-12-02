@@ -1,34 +1,47 @@
 # KIX Jet Combat
 
-A lightweight Android arcade jet-combat game powered by a custom C++ engine.
+A lightweight Android arcade jet-combat game powered by a custom C++17 engine, Android NativeActivity and OpenGL ES 2.0.
 
-## Flight and combat prototype 0.3
+## Flight prototype 0.4
 
-- Custom C++17 engine using Android NativeActivity and OpenGL ES 2.0
-- Low-poly fighter aircraft and smooth third-person chase camera
-- Independent touch camera-look control with smoothed orbit movement
-- Arcade pitch, bank, coordinated turning, speed and afterburner
-- Procedural island terrain and ocean
-- Flight HUD with speed, altitude, G-load, reticle and weapon indicators
-- Training target with nose-alignment and timed missile lock
-- Four guided player missiles with basic homing guidance
-- Limited flare counter with three-decoy deployment and cooldown
-- Periodic incoming enemy missile, proximity warning and flare distraction behavior
-- Landscape Android build for arm64-v8a and armeabi-v7a
+- Third-person jet camera that follows the aircraft's heading, pitch and bank automatically
+- Direct touch-to-fly controls inspired by War Thunder Mobile — no joystick and no separate camera-look zone
+- Drag anywhere on the screen to steer the aircraft up, down, left and right
+- Large rolling green terrain with a continuous green ground plane; no ocean or isolated island
+- Blue sky and cloud formations positioned around the aircraft
+- Arcade flight model with banked turns, stable altitude, speed and afterburner
+- Expanded HUD: airspeed in km/h, altitude in metres, G-load, missile/flare counts, target range, lock progress and incoming-missile warning
+- Guided training missiles and flare countermeasure prototype
+- Landscape Android builds for arm64-v8a and armeabi-v7a
 
 ## Touch controls
 
-The HUD now draws the touch zones directly over the game:
+### Flight
+1. Touch and hold anywhere outside the action buttons.
+2. Drag your finger upward to pitch the nose up.
+3. Drag downward to pitch the nose down.
+4. Drag left or right to bank and turn.
+5. The chase camera follows the aircraft automatically. There is no joystick and no separate LOOK control.
 
-- **Lower-left joystick (MOVE):** drag up/down to pitch and left/right to bank.
-- **Right side (LOOK):** drag in the open area to orbit the chase camera around the aircraft.
-- **FIRE button:** launch a guided missile after the training target is locked.
-- **BOOST button:** hold for afterburner.
-- **FLARE button:** deploy three decoys to distract a nearby incoming missile.
+### Combat
+- **FIRE:** tap the lower-right FIRE button after the target lock is acquired.
+- **BOOST:** hold the lower-right BOOST button for afterburner.
+- **FLARE:** tap the FLARE button above BOOST to deploy decoys against an incoming training missile.
 
-The camera follows behind and above the aircraft with smooth movement. The training island is now a broad green landscape beneath the flight path. Speed, altitude, G-load and weapon counts remain visible in the HUD.
+## HUD guide
 
-The target is a built-in training target for testing the lock and missile loop. Missile guidance, countermeasures and warning logic are currently arcade prototypes, not realistic weapon simulations.
+- **SPD / KMH:** current airspeed converted to kilometres per hour.
+- **ALT / M:** aircraft altitude in metres.
+- **G:** approximate acceleration load during turns.
+- **MSL:** remaining guided missiles.
+- **FLR:** remaining flare deployments.
+- **AB:** afterburner state.
+- **RNG:** approximate distance to the training target.
+- **LOCKING / LOCK:** target alignment progress and completed missile lock.
+- **WARN:** a training enemy missile is approaching; use FLARE to try to distract it.
+- **Centre reticle:** the aircraft's forward aiming reference.
+
+The HUD is drawn with lightweight OpenGL line geometry to keep the renderer suitable for modest Android devices.
 
 ## Technology
 
@@ -53,11 +66,11 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`
 
 ## Roadmap
 
-1. Flight and combat prototype
-2. Air brake, stall behavior and improved aerodynamic model
-3. Target selection, additional enemy aircraft and missile types
-4. More aircraft and maps
-5. LAN multiplayer
+1. Improve flight handling and camera feedback
+2. Add gun firing, damage and aircraft destruction
+3. Add more enemy aircraft and target selection
+4. Add more green maps and environmental detail
+5. Implement LAN multiplayer
 
 ## Project
 
