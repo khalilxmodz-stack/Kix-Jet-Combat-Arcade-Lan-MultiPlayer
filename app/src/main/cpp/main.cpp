@@ -353,12 +353,12 @@ static void onAppCmd(android_app* app,int32_t cmd){
     }
 }
 void android_main(android_app* app){
-    app_dummy();Engine engine{};engine.app=app;app->userData=&engine;app->onAppCmd=onAppCmd;app->onInputEvent=onInput;
+    Engine engine{};engine.app=app;app->userData=&engine;app->onAppCmd=onAppCmd;app->onInputEvent=onInput;
     int64_t previous=0;
     while(true){
         int events=0;android_poll_source* source=nullptr;
         int timeout=engine.initialized?0:-1;
-        while(ALooper_pollAll(timeout,nullptr,&events,reinterpret_cast<void**>(&source))>=0){
+        while(ALooper_pollOnce(timeout,nullptr,&events,reinterpret_cast<void**>(&source))>=0){
             if(source)source->process(app,source);
             if(app->destroyRequested){shutdownDisplay(engine);return;}
         }
