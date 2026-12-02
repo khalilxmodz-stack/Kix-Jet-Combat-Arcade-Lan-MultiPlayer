@@ -67,9 +67,9 @@ static void drawWorld(Engine&e){
  }
  batch(e,grid,.18f,.39f,.15f);
  // Runway fixed in world; camera can pan to inspect it.
- V2 r1=worldToScreen(e,-23,-510),r2=worldToScreen(e,23,-510),r3=worldToScreen(e,23,-240),r4=worldToScreen(e,-23,-240);
+ V2 r1=worldToScreen(e,-23,-180),r2=worldToScreen(e,23,-180),r3=worldToScreen(e,23,90),r4=worldToScreen(e,-23,90);
  line(features,r1.x,r1.y,r2.x,r2.y);line(features,r2.x,r2.y,r3.x,r3.y);line(features,r3.x,r3.y,r4.x,r4.y);line(features,r4.x,r4.y,r1.x,r1.y);
- for(int k=0;k<7;k++){float yy=-490+k*38;V2 a=worldToScreen(e,-2,yy),b=worldToScreen(e,2,yy+16);line(features,a.x,a.y,b.x,b.y);}
+ for(int k=0;k<7;k++){float yy=-160+k*38;V2 a=worldToScreen(e,-2,yy),b=worldToScreen(e,2,yy+16);line(features,a.x,a.y,b.x,b.y);}
  // Stylised fields and small water/rock patches.
  for(int k=-5;k<=5;k++){V2 p=worldToScreen(e,k*68+22,160+((k*37)%95));rect(features,p.x,p.y,.012f,.008f);}
  batch(e,features,.75f,.78f,.61f);
@@ -113,6 +113,7 @@ static void drawHUD(Engine&e){
 }
 static void update(Engine&e,float dt){
  dt=clampf(dt,.001f,.04f);float turnInput=e.joyX;
+ e.throttle=clampf(0.42f+e.joyY*0.48f,0.0f,1.0f);
  float turnRate=(e.flaps?1.65f:1.18f)*(e.speed/180.0f)*(e.airbrake?.72f:1.0f);
  e.heading+=turnInput*turnRate*dt;
  float target=e.boost?e.maxSpeed:(70.0f+e.throttle*190.0f);
