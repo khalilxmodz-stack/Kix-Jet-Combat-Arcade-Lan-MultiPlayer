@@ -145,7 +145,7 @@ static void buildTerrain(Engine& e){
         float r2=sqrtf((x-65)*(x-65)+(z-35)*(z-35));
         float h1=std::max(0.0f,1.0f-r1/65.0f);
         float h2=std::max(0.0f,1.0f-r2/48.0f);
-        return -5.0f + h1*h1*30.0f + h2*h2*22.0f + 1.2f*sinf(x*0.055f)*cosf(z*0.05f);
+        return -1.8f + h1*h1*24.0f + h2*h2*18.0f + 1.0f*sinf(x*0.035f)*cosf(z*0.032f);
     };
     e.terrain.reserve(cells*cells*6*3);
     for(int z=0;z<cells;z++)for(int x=0;x<cells;x++){
@@ -361,6 +361,12 @@ static void addLine(std::vector<GLfloat>& v,float x1,float y1,float x2,float y2)
 static void addRect(std::vector<GLfloat>& v,float x,float y,float w,float h){
     addLine(v,x,y,x+w,y);addLine(v,x+w,y,x+w,y+h);addLine(v,x+w,y+h,x,y+h);addLine(v,x,y+h,x,y);
 }
+static void addCircle(std::vector<GLfloat>& v,float cx,float cy,float radius){
+    for(int i=0;i<32;i++){
+        float a=(float)i*2.0f*PI/32.0f,b=(float)(i+1)*2.0f*PI/32.0f;
+        addLine(v,cx+cosf(a)*radius,cy+sinf(a)*radius,cx+cosf(b)*radius,cy+sinf(b)*radius);
+    }
+}
 static void addText(std::vector<GLfloat>& v,const char* text,float x,float y,float scale){
     auto glyph=[](char ch)->unsigned int{
         switch(ch){
@@ -409,6 +415,13 @@ static void drawHUD(Engine& e){
     addRect(lines,0.69f,-0.42f,0.27f,0.22f); // afterburner
     addRect(lines,-0.96f,-0.42f,0.25f,0.22f); // missile
     addRect(lines,-0.96f,-0.70f,0.25f,0.20f); // flares
+    // On-screen touch controls: left flight stick and three labeled action buttons.
+    addCircle(lines,-0.73f,-0.60f,0.19f);
+    addCircle(lines,-0.73f,-0.60f,0.10f);
+    addCircle(lines,-0.73f+e.stickX*0.075f,-0.60f-e.stickY*0.075f,0.055f);
+    addRect(lines,0.43f,-0.89f,0.22f,0.20f);
+    addRect(lines,0.69f,-0.89f,0.25f,0.20f);
+    addRect(lines,0.69f,-0.62f,0.25f,0.19f);
     // Lock progress brackets around the central sight.
     if(e.lockProgress>0.01f){
         float w=0.12f+0.08f*e.lockProgress;
@@ -430,6 +443,11 @@ static void drawHUD(Engine& e){
     addText(labels,"AB",0.77f,-0.36f,0.12f);
     addText(labels,"MSL",-0.94f,-0.36f,0.10f);
     addText(labels,"FLR",-0.94f,-0.65f,0.10f);
+    addText(labels,"MOVE",-0.84f,-0.84f,0.075f);
+    addText(labels,"LOOK",0.72f,0.38f,0.075f);
+    addText(labels,"FIRE",0.47f,-0.84f,0.075f);
+    addText(labels,"BOOST",0.72f,-0.84f,0.075f);
+    addText(labels,"FLARE",0.72f,-0.57f,0.075f);
     drawVector(e,labels,ortho,0.22f,1.0f,0.72f,GL_LINES);
 
     std::vector<GLfloat> digits;
@@ -473,9 +491,9 @@ static void render(Engine& e,float dt){
     Vec3 right=normalized(cross(forward,up));
     Vec3 orbitDirection=normalized(forward*cosf(e.cameraYaw)*cosf(e.cameraPitch)
         +right*sinf(e.cameraYaw)*cosf(e.cameraPitch)+up*sinf(e.cameraPitch));
-    Vec3 desiredCamera=e.position-orbitDirection*13.0f+up*4.0f;
-    e.cameraPosition=e.cameraPosition+(desiredCamera-e.cameraPosition)*(1.0f-expf(-4.2f*dt));
-    Vec3 target=e.position+orbitDirection*5.0f;
+    Vec3 desiredCamera=e.position-orbitDirection*17.0f+up*6.0f;
+    e.cameraPosition=e.cameraPosition+(desiredCamera-e.cameraPosition)*(1.0f-expf(-5.5f*dt));
+    Vec3 target=e.position+orbitDirection*8.0f+up*0.5f;
     Mat4 view=lookAt(e.cameraPosition,target,up);
     Mat4 proj=perspective(62.0f*DEG,(float)e.width/(float)e.height,0.1f,700.0f);
     Mat4 vp=multiply(proj,view);
@@ -484,9 +502,9 @@ static void render(Engine& e,float dt){
     glClearColor(0.34f,0.68f,0.88f,1.0f);
     glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
     // Ocean plane.
-    const GLfloat ocean[]={-260,-7,-260,260,-7,-260,-260,-7,260,260,-7,-260,260,-7,260,-260,-7,260};
+    const GLfloat ocean[]={-320,-20,-320,320,-20,-320,-320,-20,320,320,-20,-320,320,-20,320,-320,-20,320};
     draw(e,ocean,6,vp,0.08f,0.34f,0.48f);
-    drawVector(e,e.terrain,vp,0.25f,0.39f,0.23f,GL_TRIANGLES);
+    drawVector(e,e.terrain,vp,0.22f,0.52f,0.20f,GL_TRIANGLES);
     // Distant simple cloud bands.
     const GLfloat clouds[]={
       -150,48,-110,-110,48,-110,-130,48,-70, -110,48,-110,-90,48,-70,-130,48,-70,
@@ -532,13 +550,16 @@ static int32_t onInput(android_app* app,AInputEvent* event){
     if(masked==AMOTION_EVENT_ACTION_DOWN||masked==AMOTION_EVENT_ACTION_POINTER_DOWN){
         int id=AMotionEvent_getPointerId(event,index);
         float x=AMotionEvent_getX(event,index),y=AMotionEvent_getY(event,index);
-        if(x>e->width*0.68f&&y>e->height*0.55f){e->afterburnerPointer=id;e->afterburner=true;return 1;}
-        if(x<e->width*0.30f&&y>e->height*0.82f){deployFlares(*e);return 1;}
-        if(x<e->width*0.30f&&y>e->height*0.68f){firePlayerMissile(*e);return 1;}
-        if(x>e->width*0.52f){
+        if(x>e->width*0.68f&&y>e->height*0.72f){e->afterburnerPointer=id;e->afterburner=true;return 1;}
+        if(x>e->width*0.42f&&x<e->width*0.68f&&y>e->height*0.72f){firePlayerMissile(*e);return 1;}
+        if(x>e->width*0.68f&&y>e->height*0.48f&&y<=e->height*0.72f){deployFlares(*e);return 1;}
+        if(x>e->width*0.50f&&y<e->height*0.72f){
             if(e->lookPointer<0){e->lookPointer=id;e->lookLastX=x;e->lookLastY=y;}return 1;
         }
-        if(e->flightPointer<0){e->flightPointer=id;e->flightAnchorX=x;e->flightAnchorY=y;e->stickX=e->stickY=0;}
+        if(x<e->width*0.48f&&y>e->height*0.42f){
+            if(e->flightPointer<0){e->flightPointer=id;e->flightAnchorX=e->width*0.27f;e->flightAnchorY=e->height*0.76f;e->stickX=e->stickY=0;}
+            return 1;
+        }
         return 1;
     }
     if(masked==AMOTION_EVENT_ACTION_MOVE){
