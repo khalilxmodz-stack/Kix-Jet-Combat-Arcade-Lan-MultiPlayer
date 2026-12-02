@@ -330,6 +330,9 @@ static void addText(std::vector<GLfloat>& v,const char* text,float x,float y,flo
             case 'S': return 0x6D; case 'P': return 0x73; case 'D': return 0x5E;
             case 'A': return 0x77; case 'L': return 0x1C; case 'T': return 0x63;
             case 'G': return 0x3D; case 'B': return 0x7C; case 'M': return 0x37;
+            case 'C': return 0x39; case 'O': return 0x3F; case 'K': return 0x75;
+            case 'W': return 0x2A; case 'R': return 0x73; case 'N': return 0x54;
+            case 'F': return 0x71;
             default: return 0;
         }
     };
@@ -413,12 +416,14 @@ static void drawHUD(Engine& e){
     drawVector(e,weaponDigits,ortho,1.0f,0.72f,0.22f,GL_LINES);
     if(e.lockAcquired){
         std::vector<GLfloat> locked;addRect(locked,-0.20f,0.25f,0.40f,0.08f);
+        addText(locked,"LOCK",-0.15f,0.27f,0.09f);
         drawVector(e,locked,ortho,1.0f,0.18f,0.12f,GL_LINES);
     }
     if(e.enemyMissile.active){
         std::vector<GLfloat> warning;
         float pulse=0.72f+0.28f*sinf(e.warningPulse*9.0f);
         addRect(warning,-0.18f,0.72f,0.36f,0.12f);
+        addText(warning,"WARN",-0.14f,0.75f,0.08f);
         drawVector(e,warning,ortho,1.0f,pulse*0.22f,0.08f,GL_LINES);
     }
 }
