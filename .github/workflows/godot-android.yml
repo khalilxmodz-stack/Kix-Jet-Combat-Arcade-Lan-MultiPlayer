@@ -53,8 +53,18 @@ jobs:
       - name: Import Godot project and GLB
         run: Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path godot --quit
 
-      - name: Export signed debug APK (arm64-v8a)
+      - name: Create Android debug signing keystore
         run: |
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android -alias androiddebugkey -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+
+      - name: Export signed debug APK (ARMv7 + ARM64)
+        run: |
+          sed -i "s|keystore/debug=\"\"|keystore/debug=\"$HOME/.android/debug.keystore\"|" godot/export_presets.cfg
           mkdir -p build
           Godot_v4.4.1-stable_linux.x86_64 --headless --path godot --export-debug "Android" "$PWD/build/KIX-Jet-Combat-Android.apk"
           test -s build/KIX-Jet-Combat-Android.apk
