@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <vector>
 #include <cstdio>
+#include <time.h>
 
 #define LOG_TAG "KIXJetCombat"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
@@ -224,6 +225,26 @@ static void addLine(std::vector<GLfloat>& v,float x1,float y1,float x2,float y2)
 static void addRect(std::vector<GLfloat>& v,float x,float y,float w,float h){
     addLine(v,x,y,x+w,y);addLine(v,x+w,y,x+w,y+h);addLine(v,x+w,y+h,x,y+h);addLine(v,x,y+h,x,y);
 }
+static void addText(std::vector<GLfloat>& v,const char* text,float x,float y,float scale){
+    auto glyph=[](char ch)->unsigned int{
+        switch(ch){
+            case 'S': return 0x6D; case 'P': return 0x73; case 'D': return 0x5E;
+            case 'A': return 0x77; case 'L': return 0x1C; case 'T': return 0x63;
+            case 'G': return 0x3D; case 'B': return 0x7C; case 'M': return 0x37;
+            default: return 0;
+        }
+    };
+    for(const char* p=text;*p;p++,x+=scale*0.82f){
+        unsigned int bits=glyph(*p);
+        for(int row=0;row<5;row++)for(int col=0;col<3;col++){
+            int bit=row*3+col;
+            if(bits&(1u<<bit)){
+                float px=x+col*scale*0.18f,py=y+(4-row)*scale*0.18f;
+                addLine(v,px,py,px+scale*0.12f,py);
+            }
+        }
+    }
+}
 static void addDigit(std::vector<GLfloat>& v,int digit,float x,float y,float s){
     static const int masks[10]={63,6,91,79,102,109,125,7,127,111};
     const float w=s*0.55f,h=s;
@@ -252,6 +273,13 @@ static void drawHUD(Engine& e){
     addLine(lines,0,0.82f,0,0.74f);
     Mat4 ortho=identity();
     drawVector(e,lines,ortho,0.22f,1.0f,0.72f,GL_LINES);
+
+    std::vector<GLfloat> labels;
+    addText(labels,"SPD",-0.91f,0.53f,0.12f);
+    addText(labels,"ALT",0.73f,0.53f,0.12f);
+    addText(labels,"G",-0.91f,-0.77f,0.12f);
+    addText(labels,"AB",0.77f,-0.36f,0.12f);
+    drawVector(e,labels,ortho,0.22f,1.0f,0.72f,GL_LINES);
 
     std::vector<GLfloat> digits;
     int sp=(int)e.speed;addDigit(digits,(sp/100)%10,-0.90f,0.62f,0.12f);
