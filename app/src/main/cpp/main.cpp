@@ -449,7 +449,7 @@ static void drawHUD(Engine& e){
     addText(labels,"FLR",-0.94f,-0.65f,0.10f);
     addText(labels,"DRAG TO FLY",-0.31f,0.88f,0.075f);
     addText(labels,"KMH",-0.90f,0.48f,0.075f);
-    addText(labels,"M",-0.90f,0.42f,0.075f);
+    addText(labels,"M",0.74f,0.48f,0.075f);
     addText(labels,"RNG",0.74f,0.38f,0.075f);
     addText(labels,"FIRE",0.47f,-0.84f,0.075f);
     addText(labels,"BOOST",0.72f,-0.84f,0.075f);
@@ -476,7 +476,7 @@ static void drawHUD(Engine& e){
     addDigit(weaponDigits,e.flares%10,-0.88f,-0.62f,0.09f);
     drawVector(e,weaponDigits,ortho,1.0f,0.72f,0.22f,GL_LINES);
     std::vector<GLfloat> rangeBox;addRect(rangeBox,0.70f,0.18f,0.24f,0.15f);
-    int range=(int)(e.lockDistance*10.0f);
+    int range=(int)(e.lockDistance/10.0f);
     addDigit(rangeBox,(range/100)%10,0.73f,0.21f,0.075f);
     addDigit(rangeBox,(range/10)%10,0.78f,0.21f,0.075f);
     addDigit(rangeBox,range%10,0.83f,0.21f,0.075f);
@@ -565,9 +565,9 @@ static int32_t onInput(android_app* app,AInputEvent* event){
         int id=AMotionEvent_getPointerId(event,index);
         float x=AMotionEvent_getX(event,index),y=AMotionEvent_getY(event,index);
         // Only the three action buttons have fixed zones. The rest of the screen steers the jet.
-        if(x>e->width*0.68f&&y>e->height*0.72f){e->afterburnerPointer=id;e->afterburner=true;return 1;}
-        if(x>e->width*0.42f&&x<e->width*0.68f&&y>e->height*0.72f){firePlayerMissile(*e);return 1;}
-        if(x>e->width*0.68f&&y>e->height*0.48f&&y<=e->height*0.72f){deployFlares(*e);return 1;}
+        if(y>e->height*0.84f&&x>e->width*0.84f){e->afterburnerPointer=id;e->afterburner=true;return 1;}
+        if(y>e->height*0.84f&&x>e->width*0.70f&&x<e->width*0.84f){firePlayerMissile(*e);return 1;}
+        if(y>e->height*0.71f&&y<=e->height*0.84f&&x>e->width*0.84f){deployFlares(*e);return 1;}
         if(e->flightPointer<0){e->flightPointer=id;e->flightAnchorX=x;e->flightAnchorY=y;e->stickX=e->stickY=0;}
         return 1;
     }
