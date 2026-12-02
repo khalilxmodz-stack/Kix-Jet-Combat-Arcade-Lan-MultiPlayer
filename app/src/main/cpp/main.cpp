@@ -487,7 +487,7 @@ static void drawHUD(Engine& e){
     std::vector<GLfloat> digits;
     int sp=(int)(e.speed*3.6f);addDigit(digits,(sp/100)%10,-0.90f,0.62f,0.12f);
     addDigit(digits,(sp/10)%10,-0.82f,0.62f,0.12f);addDigit(digits,sp%10,-0.74f,0.62f,0.12f);
-    int alt=(int)(e.position.y*10.0f);addDigit(digits,(alt/100)%10,0.74f,0.62f,0.12f);
+    int alt=(int)(std::max(0.0f,e.position.y-terrainHeight(e.position.x,e.position.z))*10.0f);addDigit(digits,(alt/100)%10,0.74f,0.62f,0.12f);
     addDigit(digits,(alt/10)%10,0.82f,0.62f,0.12f);addDigit(digits,alt%10,0.90f,0.62f,0.12f);
     int g=(int)(e.gForce*10);addDigit(digits,(g/10)%10,-0.90f,-0.69f,0.08f);addDigit(digits,g%10,-0.84f,-0.69f,0.08f);
     drawVector(e,digits,ortho,0.22f,1.0f,0.72f,GL_LINES);
