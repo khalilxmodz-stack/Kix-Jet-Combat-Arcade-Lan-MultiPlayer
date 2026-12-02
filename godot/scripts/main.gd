@@ -20,6 +20,7 @@ var vertical_velocity := 0.0
 var gear_down := true
 var crashed := false
 var landed := false
+var has_flown := false
 
 var stick_value := Vector2.ZERO
 var camera_drag_id := -1
@@ -147,7 +148,7 @@ func _make_box(label_text: String, pos: Vector3, box_size: Vector3, color: Color
 func _build_aircraft() -> void:
 	plane = Node3D.new()
 	plane.name = "PlayerJet"
-	plane.position = Vector3(0, 1.6, 0)
+	plane.position = Vector3(0, 0.35, 0)
 	add_child(plane)
 
 	var aircraft_resource: Resource = load("res://models/f-16_fighting_falcon_-_fighter_jet_-_free.glb")
@@ -310,17 +311,36 @@ func _physics_process(delta: float) -> void:
 
 func _check_ground_contact() -> void:
 	if plane.global_position.y > 0.35:
+		if speed > 145.0:
+			has_flown = true
 		return
+
 	var x_ok := absf(plane.global_position.x) < 13.0
 	var z_ok := plane.global_position.z < 105.0 and plane.global_position.z > -545.0
-	if gear_down and x_ok and z_ok and speed <= MIN_LANDING_SPEED and absf(plane.rotation.x) < 0.18 and absf(plane.rotation.z) < 0.18:
+	var on_runway := x_ok and z_ok
+
+	# Hold the aircraft on the runway until takeoff speed and a nose-up input.
+	if not has_flown and on_runway and gear_down:
+		plane.global_position.y = 0.35
+		if speed >= 145.0 and plane.rotation.x > 0.10:
+			has_flown = true
+			vertical_velocity = maxf(vertical_velocity, 1.5)
+		else:
+			vertical_velocity = 0.0
+		return
+
+	# Landing requires a runway approach, gear down, low speed and level attitude.
+	if has_flown and on_runway and gear_down and speed <= MIN_LANDING_SPEED and absf(plane.rotation.x) < 0.18 and absf(plane.rotation.z) < 0.18:
 		landed = true
 		plane.global_position.y = 0.35
 		speed = 0.0
 		throttle = 0.0
 		status_label.text = "LANDED SAFELY  |  PRESS RESTART TO FLY"
-	else:
+	elif not on_runway or not gear_down or has_flown:
 		_crash("GROUND IMPACT")
+	else:
+		plane.global_position.y = 0.35
+		vertical_velocity = 0.0
 
 func _update_hud() -> void:
 	var altitude := maxf(0.0, plane.global_position.y - 0.35) * 10.0
@@ -356,6 +376,7 @@ func _restart() -> void:
 	stick_value = Vector2.ZERO
 	gear_down = true
 	landed = false
+	has_flown = false
 	crashed = false
 	camera_yaw = 0.0
 	camera_pitch = deg_to_rad(-10.0)
