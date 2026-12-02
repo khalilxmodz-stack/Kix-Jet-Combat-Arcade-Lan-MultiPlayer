@@ -47,6 +47,7 @@ var hud: Label
 var status_label: Label
 var lock_label: Label
 var health_bar: ProgressBar
+var speed_bar: ProgressBar
 var throttle_bar: ProgressBar
 var joystick: TouchJoystick
 var gear_button: Button
@@ -281,7 +282,7 @@ func _build_hud() -> void:
 	hud.text = "KIX JET COMBAT  |  F-16"
 	hud.add_theme_font_size_override("font_size", 17)
 	column.add_child(hud)
-	var speed_bar := ProgressBar.new()
+	speed_bar = ProgressBar.new()
 	speed_bar.max_value = MAX_SPEED
 	speed_bar.show_percentage = false
 	speed_bar.custom_minimum_size = Vector2(270, 12)
@@ -319,8 +320,8 @@ func _build_hud() -> void:
 	gear_button = _add_button(root, "GEAR: DOWN", Vector2(-170, -144), Vector2(154, 48))
 	view_button = _add_button(root, "CAMERA VIEW", Vector2(-170, -90), Vector2(154, 48))
 	restart_button = _add_button(root, "RESTART", Vector2(-170, -306), Vector2(154, 48))
-	fire_button = _add_button(root, "FIRE MISSILE", Vector2(-170, -252), Vector2(154, 48))
-	flare_button = _add_button(root, "FLARES", Vector2(-170, -198), Vector2(154, 48))
+	fire_button = _add_button(root, "FIRE MISSILE", Vector2(-340, -252), Vector2(154, 48))
+	flare_button = _add_button(root, "FLARES", Vector2(-340, -198), Vector2(154, 48))
 	restart_button.visible = false
 
 	throttle_up_button.button_down.connect(func(): throttle = minf(1.0, throttle + 0.12))
@@ -535,7 +536,7 @@ func _check_ground_contact() -> void:
 func _update_hud() -> void:
 	var altitude := maxf(0.0, plane.global_position.y - 0.35) * 10.0
 	hud.text = "KIX JET COMBAT  |  F-16\nSPD %03d km/h   ALT %04d m" % [int(speed), int(altitude)]
-	throttle_bar.value = throttle * 100.0
+	speed_bar.value = speed\n\tthrottle_bar.value = throttle * 100.0
 	health_bar.value = player_health
 	var lock_text := "TARGET: NO CONTACT"
 	if is_instance_valid(enemy):
