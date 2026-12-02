@@ -8,6 +8,7 @@
 #include <vector>
 #include <cstdio>
 #include <time.h>
+#include <cstdint>
 
 #define LOG_TAG "KIXJetCombat"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
@@ -104,14 +105,36 @@ static const GLfloat ENGINE_NOZZLE[] = {
   -0.22f,-0.10f,1.35f, 0.18f,-0.20f,1.75f, -0.18f,-0.20f,1.75f
 };
 
+struct Missile {
+    Vec3 position{}, velocity{};
+    bool active=false;
+    float age=0;
+};
+struct Flare {
+    Vec3 position{}, velocity{};
+    float age=0;
+    bool active=false;
+};
 struct Engine {
     android_app* app=nullptr;
     EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
     GLuint program=0; GLint mvpLoc=-1,colorLoc=-1; int width=1,height=1; bool initialized=false;
-    bool touching=false,afterburner=false; float anchorX=0,anchorY=0,stickX=0,stickY=0;
+    bool afterburner=false;
+    int flightPointer=-1,lookPointer=-1;
+    float flightAnchorX=0,flightAnchorY=0,lookLastX=0,lookLastY=0;
+    float stickX=0,stickY=0,cameraYaw=0,cameraPitch=0;
+    float cameraYawTarget=0,cameraPitchTarget=0;
     Vec3 position{0,18,0}, velocity{0,0,-70};
     float pitch=0,roll=0,yaw=0,speed=70,throttle=0.58f,gForce=1,flightTime=0;
     Vec3 cameraPosition{0,21,12};
+    Vec3 targetPosition{0,24,-180};
+    bool targetAlive=true,lockAcquired=false;
+    float lockProgress=0,lockDistance=0;
+    int missiles=4,flares=6;
+    float flareCooldown=0,enemyMissileTimer=8.0f,warningPulse=0;
+    Missile playerMissiles[4]{};
+    Missile enemyMissile{};
+    Flare flareDecoys[12]{};
     std::vector<GLfloat> terrain;
 };
 
@@ -206,6 +229,82 @@ static void updateFlight(Engine& e,float dt){
     float turnLoad=1.0f+fabsf(turnRate)*e.speed/32.0f;
     e.gForce=smooth(e.gForce,clampf(turnLoad,1.0f,8.0f),3.0f,dt);
     e.flightTime+=dt;
+    e.flareCooldown=std::max(0.0f,e.flareCooldown-dt);
+    e.warningPulse+=dt;
+    // A training target stays ahead and slightly offset from the player's flight path.
+    Vec3 right=normalized(cross(forward,upOf(e)));
+    e.targetPosition=e.position+forward*185.0f+right*24.0f+Vec3{0,8.0f+sinf(e.flightTime*0.8f)*7.0f,0};
+    Vec3 toTarget=normalized(e.targetPosition-e.position);
+    float alignment=dot(forward,toTarget);
+    e.lockDistance=sqrtf(dot(e.targetPosition-e.position,e.targetPosition-e.position));
+    bool inRange=e.targetAlive&&e.lockDistance<240.0f&&alignment>0.988f;
+    if(inRange)e.lockProgress=std::min(1.0f,e.lockProgress+dt/1.45f);
+    else e.lockProgress=std::max(0.0f,e.lockProgress-dt*0.8f);
+    e.lockAcquired=e.lockProgress>=0.999f;
+
+    for(auto& m:e.playerMissiles)if(m.active){
+        m.age+=dt;
+        Vec3 desired=normalized(e.targetPosition-m.position);
+        Vec3 current=normalized(m.velocity);
+        Vec3 guided=normalized(current*0.90f+desired*0.10f);
+        m.velocity=guided*145.0f;m.position=m.position+m.velocity*dt;
+        Vec3 delta=e.targetPosition-m.position;
+        if(dot(delta,delta)<100.0f){m.active=false;e.targetAlive=false;}
+        if(m.age>8.0f)m.active=false;
+    }
+    for(auto& f:e.flareDecoys)if(f.active){
+        f.age+=dt;f.position=f.position+f.velocity*dt;f.velocity.y-=2.0f*dt;
+        if(f.age>3.0f)f.active=false;
+    }
+    if(!e.enemyMissile.active){
+        e.enemyMissileTimer-=dt;
+        if(e.enemyMissileTimer<=0.0f){
+            Vec3 enemyStart=e.position-forward*95.0f+Vec3{0,18,0};
+            e.enemyMissile={enemyStart,normalized(e.position-enemyStart)*95.0f,true,0};
+            e.enemyMissileTimer=19.0f;
+        }
+    }else{
+        e.enemyMissile.age+=dt;
+        Vec3 aim=e.position;
+        bool distracted=false;
+        for(const auto& f:e.flareDecoys)if(f.active&&f.age<1.8f){
+            Vec3 d=f.position-e.enemyMissile.position;
+            if(dot(d,d)<3600.0f){aim=f.position;distracted=true;break;}
+        }
+        Vec3 desired=normalized(aim-e.enemyMissile.position);
+        Vec3 current=normalized(e.enemyMissile.velocity);
+        e.enemyMissile.velocity=normalized(current*0.92f+desired*0.08f)*(distracted?78.0f:112.0f);
+        e.enemyMissile.position=e.enemyMissile.position+e.enemyMissile.velocity*dt;
+        Vec3 danger=e.position-e.enemyMissile.position;
+        if(dot(danger,danger)<36.0f||e.enemyMissile.age>9.0f)e.enemyMissile.active=false;
+    }
+}
+static void drawTargetAndWeapons(Engine& e,const Mat4& vp){
+    if(e.targetAlive){
+        Mat4 target=translation(e.targetPosition.x,e.targetPosition.y,e.targetPosition.z);
+        const GLfloat body[]={0,0,-3, -0.35f,-0.12f,1.5f, 0.35f,-0.12f,1.5f,
+            0,0.15f,-2, 0,0,-3, 0.35f,-0.12f,1.5f,
+            -0.18f,0,0, -2.0f,-0.04f,1.0f, -0.2f,-0.05f,0.8f,
+            0.18f,0,0, 0.2f,-0.05f,0.8f, 2.0f,-0.04f,1.0f};
+        draw(e,body,sizeof(body)/sizeof(float)/3,multiply(vp,target),0.72f,0.22f,0.18f);
+    }
+    const GLfloat missileShape[]={-0.07f,0,-1.2f,0.07f,0,-1.2f,0,0,1.5f,
+        -0.07f,0,-1.2f,0,0,1.5f,0,0.08f,-0.4f};
+    for(const auto& m:e.playerMissiles)if(m.active){
+        float yaw=atan2f(-m.velocity.x,-m.velocity.z);
+        float pitch=atan2f(m.velocity.y,sqrtf(m.velocity.x*m.velocity.x+m.velocity.z*m.velocity.z));
+        Mat4 model=multiply(translation(m.position.x,m.position.y,m.position.z),multiply(rotationY(yaw),rotationX(pitch)));
+        draw(e,missileShape,6,multiply(vp,model),1.0f,0.68f,0.18f);
+    }
+    if(e.enemyMissile.active){
+        Mat4 model=translation(e.enemyMissile.position.x,e.enemyMissile.position.y,e.enemyMissile.position.z);
+        draw(e,missileShape,6,multiply(vp,model),1.0f,0.18f,0.12f);
+    }
+    const GLfloat flareShape[]={0,0,0,0.35f,0.1f,0.1f,-0.15f,0.3f,0.1f};
+    for(const auto& f:e.flareDecoys)if(f.active){
+        Mat4 model=translation(f.position.x,f.position.y,f.position.z);
+        draw(e,flareShape,3,multiply(vp,model),1.0f,0.75f,0.18f);
+    }
 }
 static void drawJet(Engine& e,const Mat4& vp){
     Mat4 model=aircraftMatrix(e),mvp=multiply(vp,model);
@@ -266,8 +365,18 @@ static void drawHUD(Engine& e){
     addLine(lines,0.74f,0.56f,0.88f,0.56f);
     // G meter
     addRect(lines,-0.94f,-0.72f,0.24f,0.16f);
-    // Afterburner button
-    addRect(lines,0.69f,-0.42f,0.27f,0.22f);
+    // Weapon controls and camera-look hint zones.
+    addRect(lines,0.69f,-0.42f,0.27f,0.22f); // afterburner
+    addRect(lines,-0.96f,-0.42f,0.25f,0.22f); // missile
+    addRect(lines,-0.96f,-0.70f,0.25f,0.20f); // flares
+    // Lock progress brackets around the central sight.
+    if(e.lockProgress>0.01f){
+        float w=0.12f+0.08f*e.lockProgress;
+        addLine(lines,-w,0.13f,-w+0.04f,0.13f);addLine(lines,-w,0.13f,-w,0.09f);
+        addLine(lines,w,0.13f,w-0.04f,0.13f);addLine(lines,w,0.13f,w,0.09f);
+        addLine(lines,-w,-0.13f,-w+0.04f,-0.13f);addLine(lines,-w,-0.13f,-w,-0.09f);
+        addLine(lines,w,-0.13f,w-0.04f,-0.13f);addLine(lines,w,-0.13f,w,-0.09f);
+    }
     // Bank indicator
     addLine(lines,-0.20f,0.78f,0.20f,0.78f);
     addLine(lines,0,0.82f,0,0.74f);
@@ -279,6 +388,8 @@ static void drawHUD(Engine& e){
     addText(labels,"ALT",0.73f,0.53f,0.12f);
     addText(labels,"G",-0.91f,-0.77f,0.12f);
     addText(labels,"AB",0.77f,-0.36f,0.12f);
+    addText(labels,"MSL",-0.94f,-0.36f,0.10f);
+    addText(labels,"FLR",-0.94f,-0.65f,0.10f);
     drawVector(e,labels,ortho,0.22f,1.0f,0.72f,GL_LINES);
 
     std::vector<GLfloat> digits;
@@ -295,14 +406,34 @@ static void drawHUD(Engine& e){
     addLine(throttleBar,-0.88f,0.535f,-0.88f+0.12f*fill,0.535f);
     if(e.afterburner){addLine(throttleBar,0.73f,-0.31f,0.92f,-0.31f);}
     drawVector(e,throttleBar,ortho,1.0f,0.62f,0.16f,GL_LINES);
+
+    std::vector<GLfloat> weaponDigits;
+    addDigit(weaponDigits,e.missiles%10,-0.88f,-0.34f,0.09f);
+    addDigit(weaponDigits,e.flares%10,-0.88f,-0.62f,0.09f);
+    drawVector(e,weaponDigits,ortho,1.0f,0.72f,0.22f,GL_LINES);
+    if(e.lockAcquired){
+        std::vector<GLfloat> locked;addRect(locked,-0.20f,0.25f,0.40f,0.08f);
+        drawVector(e,locked,ortho,1.0f,0.18f,0.12f,GL_LINES);
+    }
+    if(e.enemyMissile.active){
+        std::vector<GLfloat> warning;
+        float pulse=0.72f+0.28f*sinf(e.warningPulse*9.0f);
+        addRect(warning,-0.18f,0.72f,0.36f,0.12f);
+        drawVector(e,warning,ortho,1.0f,pulse*0.22f,0.08f,GL_LINES);
+    }
 }
 static void render(Engine& e,float dt){
     if(!e.initialized)return;
     updateFlight(e,dt);
     Vec3 forward=forwardOf(e),up=upOf(e);
-    Vec3 desiredCamera=e.position-forward*13.0f+up*4.0f;
+    e.cameraYaw=smooth(e.cameraYaw,e.cameraYawTarget,8.0f,dt);
+    e.cameraPitch=smooth(e.cameraPitch,e.cameraPitchTarget,8.0f,dt);
+    Vec3 right=normalized(cross(forward,up));
+    Vec3 orbitDirection=normalized(forward*cosf(e.cameraYaw)*cosf(e.cameraPitch)
+        +right*sinf(e.cameraYaw)*cosf(e.cameraPitch)+up*sinf(e.cameraPitch));
+    Vec3 desiredCamera=e.position-orbitDirection*13.0f+up*4.0f;
     e.cameraPosition=e.cameraPosition+(desiredCamera-e.cameraPosition)*(1.0f-expf(-4.2f*dt));
-    Vec3 target=e.position+forward*5.0f;
+    Vec3 target=e.position+orbitDirection*5.0f;
     Mat4 view=lookAt(e.cameraPosition,target,up);
     Mat4 proj=perspective(62.0f*DEG,(float)e.width/(float)e.height,0.1f,700.0f);
     Mat4 vp=multiply(proj,view);
@@ -321,25 +452,80 @@ static void render(Engine& e,float dt){
       -40,42,110,10,42,110,-20,42,145, 10,42,110,30,42,145,-20,42,145
     };
     draw(e,clouds,18,vp,0.88f,0.93f,0.96f);
+    drawTargetAndWeapons(e,vp);
     drawJet(e,vp);
     glDisable(GL_DEPTH_TEST);drawHUD(e);glEnable(GL_DEPTH_TEST);
     eglSwapBuffers(e.display,e.surface);
 }
 
+static int findPointerIndex(AInputEvent* event,int pointerId){
+    for(size_t i=0;i<AMotionEvent_getPointerCount(event);++i)
+        if(AMotionEvent_getPointerId(event,i)==pointerId)return (int)i;
+    return -1;
+}
+static void firePlayerMissile(Engine& e){
+    if(!e.lockAcquired||e.missiles<=0||!e.targetAlive)return;
+    for(auto& m:e.playerMissiles)if(!m.active){
+        Vec3 f=forwardOf(e);
+        m={e.position+f*3.5f,f*145.0f,true,0};
+        --e.missiles;e.lockProgress=0;e.lockAcquired=false;return;
+    }
+}
+static void deployFlares(Engine& e){
+    if(e.flares<=0||e.flareCooldown>0.0f)return;
+    Vec3 up=upOf(e),right=normalized(cross(forwardOf(e),up));
+    int emitted=0;
+    for(auto& f:e.flareDecoys)if(!f.active&&emitted<3){
+        float side=(emitted-1)*1.4f;
+        f={e.position-right*side-up*0.8f, e.velocity*0.25f+right*(side*2.0f)+up*(3.0f+emitted),0,true};
+        ++emitted;
+    }
+    if(emitted){--e.flares;e.flareCooldown=1.0f;}
+}
 static int32_t onInput(android_app* app,AInputEvent* event){
     auto* e=static_cast<Engine*>(app->userData);
     if(!e||AInputEvent_getType(event)!=AINPUT_EVENT_TYPE_MOTION)return 0;
-    int action=AMotionEvent_getAction(event)&AMOTION_EVENT_ACTION_MASK;
-    float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
-    if(action==AMOTION_EVENT_ACTION_DOWN||action==AMOTION_EVENT_ACTION_POINTER_DOWN){
-        if(x>e->width*0.68f&&y>e->height*0.55f){e->afterburner=true;}
-        else{e->touching=true;e->anchorX=x;e->anchorY=y;e->stickX=e->stickY=0;}
-    }else if(action==AMOTION_EVENT_ACTION_MOVE&&e->touching){
-        float scale=(float)std::min(e->width,e->height)*0.27f;
-        e->stickX=clampf((x-e->anchorX)/scale,-1,1);
-        e->stickY=clampf((y-e->anchorY)/scale,-1,1);
-    }else if(action==AMOTION_EVENT_ACTION_UP||action==AMOTION_EVENT_ACTION_POINTER_UP||action==AMOTION_EVENT_ACTION_CANCEL){
-        e->touching=false;e->stickX=e->stickY=0;e->afterburner=false;
+    int action=AMotionEvent_getAction(event),masked=action&AMOTION_EVENT_ACTION_MASK;
+    int index=(action&AMOTION_EVENT_ACTION_POINTER_INDEX_MASK)>>AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT;
+    if(masked==AMOTION_EVENT_ACTION_DOWN||masked==AMOTION_EVENT_ACTION_POINTER_DOWN){
+        int id=AMotionEvent_getPointerId(event,index);
+        float x=AMotionEvent_getX(event,index),y=AMotionEvent_getY(event,index);
+        if(x>e->width*0.68f&&y>e->height*0.55f){e->afterburner=true;return 1;}
+        if(x<e->width*0.30f&&y>e->height*0.68f){firePlayerMissile(*e);return 1;}
+        if(x<e->width*0.30f&&y>e->height*0.43f){deployFlares(*e);return 1;}
+        if(x>e->width*0.52f){
+            e->lookPointer=id;e->lookLastX=x;e->lookLastY=y;return 1;
+        }
+        e->flightPointer=id;e->flightAnchorX=x;e->flightAnchorY=y;e->stickX=e->stickY=0;
+        return 1;
+    }
+    if(masked==AMOTION_EVENT_ACTION_MOVE){
+        if(e->flightPointer>=0){
+            int i=findPointerIndex(event,e->flightPointer);
+            if(i>=0){
+                float x=AMotionEvent_getX(event,i),y=AMotionEvent_getY(event,i);
+                float scale=(float)std::min(e->width,e->height)*0.27f;
+                e->stickX=clampf((x-e->flightAnchorX)/scale,-1,1);
+                e->stickY=clampf((y-e->flightAnchorY)/scale,-1,1);
+            }
+        }
+        if(e->lookPointer>=0){
+            int i=findPointerIndex(event,e->lookPointer);
+            if(i>=0){
+                float x=AMotionEvent_getX(event,i),y=AMotionEvent_getY(event,i);
+                e->cameraYawTarget=clampf(e->cameraYawTarget+(x-e->lookLastX)*0.006f,-1.35f,1.35f);
+                e->cameraPitchTarget=clampf(e->cameraPitchTarget+(y-e->lookLastY)*0.0045f,-0.55f,0.65f);
+                e->lookLastX=x;e->lookLastY=y;
+            }
+        }
+        return 1;
+    }
+    if(masked==AMOTION_EVENT_ACTION_UP||masked==AMOTION_EVENT_ACTION_POINTER_UP||masked==AMOTION_EVENT_ACTION_CANCEL){
+        int id=(masked==AMOTION_EVENT_ACTION_CANCEL)?-1:AMotionEvent_getPointerId(event,index);
+        if(id==-1||id==e->flightPointer){e->flightPointer=-1;e->stickX=e->stickY=0;}
+        if(id==-1||id==e->lookPointer)e->lookPointer=-1;
+        if(masked==AMOTION_EVENT_ACTION_UP||masked==AMOTION_EVENT_ACTION_CANCEL)e->afterburner=false;
+        return 1;
     }
     return 1;
 }
