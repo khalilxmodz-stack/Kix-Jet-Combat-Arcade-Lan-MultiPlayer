@@ -480,7 +480,8 @@ static void drawHUD(Engine& e){
     addText(labels,"FLARE",0.72f,-0.57f,0.075f);
     addText(labels,"SET", -0.90f,0.85f,0.075f);
     addText(labels,"INFO",0.43f,0.85f,0.075f);
-    addText(labels,"SPD%",0.72f,-0.10f,0.075f);
+    addText(labels,"PCT",0.72f,-0.025f,0.075f);
+    addText(labels,e.landingGearDown?"DOWN":"UP",-0.62f,-0.76f,0.055f);
     addText(labels,"GEAR",-0.63f,-0.84f,0.075f);
     drawVector(e,labels,ortho,0.22f,1.0f,0.72f,GL_LINES);
 
@@ -496,8 +497,8 @@ static void drawHUD(Engine& e){
     addRect(throttleBar,-0.88f,0.52f,0.12f,0.025f);
     float fill=clampf((e.speed-50.0f)/210.0f,0,1);
     addLine(throttleBar,-0.88f,0.535f,-0.88f+0.12f*fill,0.535f);
-    addRect(throttleBar,0.70f,-0.18f,0.24f,0.055f);
-    addLine(throttleBar,0.705f,-0.153f,0.705f+0.23f*clampf(e.speed/255.0f,0,1),-0.153f);
+    addRect(throttleBar,0.70f,-0.24f,0.24f,0.045f);
+    addLine(throttleBar,0.705f,-0.218f,0.705f+0.23f*clampf(e.speed/255.0f,0,1),-0.218f);
     if(e.afterburner){addLine(throttleBar,0.73f,-0.31f,0.92f,-0.31f);}
     drawVector(e,throttleBar,ortho,1.0f,0.62f,0.16f,GL_LINES);
 
@@ -507,9 +508,9 @@ static void drawHUD(Engine& e){
     drawVector(e,weaponDigits,ortho,1.0f,0.72f,0.22f,GL_LINES);
     std::vector<GLfloat> percentDigits;
     int speedPct=(int)clampf(e.speed/255.0f*100.0f,0,100);
-    addDigit(percentDigits,(speedPct/100)%10,0.72f,-0.10f,0.085f);
-    addDigit(percentDigits,(speedPct/10)%10,0.78f,-0.10f,0.085f);
-    addDigit(percentDigits,speedPct%10,0.84f,-0.10f,0.085f);
+    addDigit(percentDigits,(speedPct/100)%10,0.72f,-0.14f,0.075f);
+    addDigit(percentDigits,(speedPct/10)%10,0.78f,-0.14f,0.075f);
+    addDigit(percentDigits,speedPct%10,0.84f,-0.14f,0.075f);
     drawVector(e,percentDigits,ortho,1.0f,0.72f,0.22f,GL_LINES);
     std::vector<GLfloat> rangeBox;addRect(rangeBox,0.70f,0.18f,0.24f,0.15f);
     int range=(int)(e.lockDistance/10.0f);
@@ -538,14 +539,16 @@ static void drawHUD(Engine& e){
         drawVector(e,fovDigits,ortho,0.95f,0.95f,0.95f,GL_LINES);
     }
     if(e.infoOpen){
-        std::vector<GLfloat> help;addRect(help,-0.58f,-0.48f,1.16f,1.05f);
-        addText(help,"HUD GUIDE",-0.25f,0.47f,0.10f);
-        addText(help,"SPD SPEED",-0.48f,0.30f,0.075f);
-        addText(help,"ALT HEIGHT",-0.48f,0.18f,0.075f);
-        addText(help,"G TURN LOAD",-0.48f,0.06f,0.075f);
-        addText(help,"MSL MISSILES",-0.48f,-0.06f,0.075f);
-        addText(help,"FLR FLARES",-0.48f,-0.18f,0.075f);
-        addText(help,"RNG TARGET RANGE",-0.48f,-0.30f,0.065f);
+        std::vector<GLfloat> help;addRect(help,-0.58f,-0.62f,1.16f,1.19f);
+        addText(help,"HUD GUIDE",-0.25f,0.49f,0.10f);
+        addText(help,"SPD SPEED KMH",-0.48f,0.32f,0.065f);
+        addText(help,"PCT SPEED PERCENT",-0.48f,0.20f,0.060f);
+        addText(help,"ALT HEIGHT METRES",-0.48f,0.08f,0.060f);
+        addText(help,"G TURN LOAD",-0.48f,-0.04f,0.065f);
+        addText(help,"MSL MISSILES",-0.48f,-0.16f,0.065f);
+        addText(help,"FLR FLARES",-0.48f,-0.28f,0.065f);
+        addText(help,"RNG TARGET RANGE",-0.48f,-0.40f,0.060f);
+        addText(help,"AB AFTERBURNER",-0.48f,-0.51f,0.060f);
         drawVector(e,help,ortho,0.92f,1.0f,0.78f,GL_LINES);
     }
     if(e.crashed){
