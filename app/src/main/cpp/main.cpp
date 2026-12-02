@@ -589,16 +589,22 @@ void android_main(android_app* app){
     Engine engine{};engine.app=app;app->userData=&engine;app->onAppCmd=onAppCmd;app->onInputEvent=onInput;
     int64_t previous=0;
     while(true){
-        int events=0;android_poll_source* source=nullptr;
-        int timeout=engine.initialized?0:-1;
-        while(ALooper_pollOnce(timeout,nullptr,&events,reinterpret_cast<void**>(&source))>=0){
-            if(source)source->process(app,source);
+        int events=0;
+        android_poll_source* source=nullptr;
+        int ident;
+        do {
+            // Once the EGL window exists, never block waiting for another input event:
+            // the renderer must continue producing frames even when the player is idle.
+            ident=ALooper_pollOnce(engine.initialized?0:-1,nullptr,&events,reinterpret_cast<void**>(&source));
+            if(ident>=0&&source)source->process(app,source);
             if(app->destroyRequested){shutdownDisplay(engine);return;}
-        }
+        } while(ident>=0);
+
         if(engine.initialized){
             timespec now{};clock_gettime(CLOCK_MONOTONIC,&now);
             int64_t current=(int64_t)now.tv_sec*1000000000LL+now.tv_nsec;
-            float dt=previous?((current-previous)/1000000000.0f):(1.0f/60.0f);previous=current;
+            float dt=previous?((current-previous)/1000000000.0f):(1.0f/60.0f);
+            previous=current;
             render(engine,dt);
         }
     }
