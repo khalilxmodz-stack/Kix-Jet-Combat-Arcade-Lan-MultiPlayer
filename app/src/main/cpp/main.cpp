@@ -120,7 +120,7 @@ struct Engine {
     EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
     GLuint program=0; GLint mvpLoc=-1,colorLoc=-1; int width=1,height=1; bool initialized=false;
     bool afterburner=false;
-    bool settingsOpen=false,crashed=false,landingGearDown=true;
+    bool settingsOpen=false,infoOpen=false,crashed=false,landingGearDown=true;
     int flightPointer=-1,afterburnerPointer=-1;
     int fovIndex=1;
     const float fovOptions[4]={50.0f,62.0f,75.0f,88.0f};
@@ -448,6 +448,7 @@ static void drawHUD(Engine& e){
     addRect(lines,0.69f,-0.89f,0.25f,0.20f);
     addRect(lines,0.69f,-0.62f,0.25f,0.19f);
     addRect(lines,-0.94f,0.82f,0.24f,0.12f); // settings
+    addRect(lines,0.40f,0.82f,0.25f,0.12f); // HUD help
     addRect(lines,-0.65f,-0.89f,0.25f,0.20f); // landing gear
     // Lock progress brackets around the central sight.
     if(e.lockProgress>0.01f){
@@ -478,6 +479,8 @@ static void drawHUD(Engine& e){
     addText(labels,"BOOST",0.72f,-0.84f,0.075f);
     addText(labels,"FLARE",0.72f,-0.57f,0.075f);
     addText(labels,"SET", -0.90f,0.85f,0.075f);
+    addText(labels,"INFO",0.43f,0.85f,0.075f);
+    addText(labels,"SPD%",0.72f,-0.10f,0.075f);
     addText(labels,"GEAR",-0.63f,-0.84f,0.075f);
     drawVector(e,labels,ortho,0.22f,1.0f,0.72f,GL_LINES);
 
@@ -533,6 +536,17 @@ static void drawHUD(Engine& e){
         addDigit(fovDigits,(fov/10)%10,0.06f,0.38f,0.12f);
         addDigit(fovDigits,fov%10,0.14f,0.38f,0.12f);
         drawVector(e,fovDigits,ortho,0.95f,0.95f,0.95f,GL_LINES);
+    }
+    if(e.infoOpen){
+        std::vector<GLfloat> help;addRect(help,-0.58f,-0.48f,1.16f,1.05f);
+        addText(help,"HUD GUIDE",-0.25f,0.47f,0.10f);
+        addText(help,"SPD SPEED",-0.48f,0.30f,0.075f);
+        addText(help,"ALT HEIGHT",-0.48f,0.18f,0.075f);
+        addText(help,"G TURN LOAD",-0.48f,0.06f,0.075f);
+        addText(help,"MSL MISSILES",-0.48f,-0.06f,0.075f);
+        addText(help,"FLR FLARES",-0.48f,-0.18f,0.075f);
+        addText(help,"RNG TARGET RANGE",-0.48f,-0.30f,0.065f);
+        drawVector(e,help,ortho,0.92f,1.0f,0.78f,GL_LINES);
     }
     if(e.crashed){
         std::vector<GLfloat> crash;addRect(crash,-0.40f,-0.12f,0.80f,0.30f);
@@ -629,9 +643,11 @@ static int32_t onInput(android_app* app,AInputEvent* event){
         // Only the three action buttons have fixed zones. The rest of the screen steers the jet.
         float nx=x/(float)e->width,ny=y/(float)e->height;
         if(e->crashed){e->crashed=false;e->landingGearDown=true;e->position={0,-11.0f,0};e->velocity={0,0,0};e->pitch=e->roll=e->yaw=0;e->speed=0;e->flightTime=0;e->targetAlive=true;e->targetPosition={0,24,-180};e->lockProgress=0;e->enemyMissile.active=false;return 1;}
-        if(nx<0.18f&&ny<0.13f){e->settingsOpen=!e->settingsOpen;return 1;}
+        if(nx<0.18f&&ny<0.13f){e->settingsOpen=!e->settingsOpen;e->infoOpen=false;return 1;}
+        if(nx>0.68f&&nx<0.84f&&ny<0.15f){e->infoOpen=!e->infoOpen;e->settingsOpen=false;return 1;}
         if(e->settingsOpen){e->fovIndex=(e->fovIndex+1)%4;return 1;}
-        if(nx<0.40f&&ny>0.80f){e->landingGearDown=!e->landingGearDown;return 1;}
+        if(e->infoOpen){e->infoOpen=false;return 1;}
+        if(nx>0.15f&&nx<0.33f&&ny>0.80f){e->landingGearDown=!e->landingGearDown;return 1;}
         if(y>e->height*0.84f&&x>e->width*0.84f){e->afterburnerPointer=id;e->afterburner=true;return 1;}
         if(y>e->height*0.84f&&x>e->width*0.70f&&x<e->width*0.84f){firePlayerMissile(*e);return 1;}
         if(y>e->height*0.71f&&y<=e->height*0.84f&&x>e->width*0.84f){deployFlares(*e);return 1;}
