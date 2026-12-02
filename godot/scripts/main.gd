@@ -536,7 +536,8 @@ func _check_ground_contact() -> void:
 func _update_hud() -> void:
 	var altitude := maxf(0.0, plane.global_position.y - 0.35) * 10.0
 	hud.text = "KIX JET COMBAT  |  F-16\nSPD %03d km/h   ALT %04d m" % [int(speed), int(altitude)]
-	speed_bar.value = speed\n\tthrottle_bar.value = throttle * 100.0
+	speed_bar.value = speed
+	throttle_bar.value = throttle * 100.0
 	health_bar.value = player_health
 	var lock_text := "TARGET: NO CONTACT"
 	if is_instance_valid(enemy):
