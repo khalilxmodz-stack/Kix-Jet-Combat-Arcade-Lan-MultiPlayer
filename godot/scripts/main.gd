@@ -322,7 +322,7 @@ func _check_ground_contact() -> void:
 	# Hold the aircraft on the runway until takeoff speed and a nose-up input.
 	if not has_flown and on_runway and gear_down:
 		plane.global_position.y = 0.35
-		if speed >= 145.0 and plane.rotation.x > 0.10:
+		if speed >= 170.0 and plane.rotation.x > 0.10:
 			has_flown = true
 			vertical_velocity = maxf(vertical_velocity, 1.5)
 		else:
