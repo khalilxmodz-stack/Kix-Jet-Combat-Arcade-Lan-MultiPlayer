@@ -392,28 +392,50 @@ static void addCircle(std::vector<GLfloat>& v,float cx,float cy,float radius){
         addLine(v,cx+cosf(a)*radius,cy+sinf(a)*radius,cx+cosf(b)*radius,cy+sinf(b)*radius);
     }
 }
+// Compact 5x7 vector font. Each row is five pixels encoded as '1'/'0'.
 static void addText(std::vector<GLfloat>& v,const char* text,float x,float y,float scale){
-    auto glyph=[](char ch)->unsigned int{
+    auto glyph=[](char ch)->const char*{
         switch(ch){
-            case 'S': return 0x6D; case 'P': return 0x73; case 'D': return 0x5E;
-            case 'A': return 0x77; case 'L': return 0x1C; case 'T': return 0x63;
-            case 'G': return 0x3D; case 'B': return 0x7C; case 'M': return 0x37;
-            case 'C': return 0x39; case 'O': return 0x3F; case 'K': return 0x75;
-            case 'W': return 0x2A; case 'R': return 0x73; case 'N': return 0x54;
-            case 'F': return 0x71; case 'E': return 0x79; case 'I': return 0x06;
-            case 'V': return 0x1C; case 'U': return 0x3E;
-            case 'H': return 0x76; case 'Y': return 0x6E;
-            case 'X': return 0x76; case '%': return 0x6D6; case 'Q': return 0x67;
-            default: return 0;
+            case 'A': return "01110""10001""10001""11111""10001""10001""10001";
+            case 'B': return "11110""10001""10001""11110""10001""10001""11110";
+            case 'C': return "01111""10000""10000""10000""10000""10000""01111";
+            case 'D': return "11110""10001""10001""10001""10001""10001""11110";
+            case 'E': return "11111""10000""10000""11110""10000""10000""11111";
+            case 'F': return "11111""10000""10000""11110""10000""10000""10000";
+            case 'G': return "01111""10000""10000""10111""10001""10001""01111";
+            case 'H': return "10001""10001""10001""11111""10001""10001""10001";
+            case 'I': return "11111""00100""00100""00100""00100""00100""11111";
+            case 'J': return "00111""00010""00010""00010""10010""10010""01100";
+            case 'K': return "10001""10010""10100""11000""10100""10010""10001";
+            case 'L': return "10000""10000""10000""10000""10000""10000""11111";
+            case 'M': return "10001""11011""10101""10101""10001""10001""10001";
+            case 'N': return "10001""11001""10101""10011""10001""10001""10001";
+            case 'O': return "01110""10001""10001""10001""10001""10001""01110";
+            case 'P': return "11110""10001""10001""11110""10000""10000""10000";
+            case 'Q': return "01110""10001""10001""10001""10101""10010""01101";
+            case 'R': return "11110""10001""10001""11110""10100""10010""10001";
+            case 'S': return "01111""10000""10000""01110""00001""00001""11110";
+            case 'T': return "11111""00100""00100""00100""00100""00100""00100";
+            case 'U': return "10001""10001""10001""10001""10001""10001""01110";
+            case 'V': return "10001""10001""10001""10001""10001""01010""00100";
+            case 'W': return "10001""10001""10001""10101""10101""10101""01010";
+            case 'X': return "10001""10001""01010""00100""01010""10001""10001";
+            case 'Y': return "10001""10001""01010""00100""00100""00100""00100";
+            case 'Z': return "11111""00001""00010""00100""01000""10000""11111";
+            case '%': return "11001""11010""00100""01000""10110""00110""00000";
+            case '-': return "00000""00000""00000""11111""00000""00000""00000";
+            default: return nullptr;
         }
     };
-    for(const char* p=text;*p;p++,x+=scale*0.82f){
-        unsigned int bits=glyph(*p);
-        for(int row=0;row<5;row++)for(int col=0;col<3;col++){
-            int bit=row*3+col;
-            if(bits&(1u<<bit)){
-                float px=x+col*scale*0.18f,py=y+(4-row)*scale*0.18f;
-                addLine(v,px,py,px+scale*0.12f,py);
+    for(const char* p=text;*p;p++,x+=scale*0.78f){
+        if(*p==' ') continue;
+        const char* bits=glyph(*p);
+        if(!bits) continue;
+        for(int row=0;row<7;row++)for(int col=0;col<5;col++){
+            if(bits[row*5+col]=='1'){
+                float px=x+col*scale*0.12f;
+                float py=y+(6-row)*scale*0.12f;
+                addLine(v,px,py,px+scale*0.095f,py);
             }
         }
     }
