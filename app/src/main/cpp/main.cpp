@@ -120,7 +120,7 @@ struct Engine {
     EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
     GLuint program=0; GLint mvpLoc=-1,colorLoc=-1; int width=1,height=1; bool initialized=false;
     bool afterburner=false;
-    int flightPointer=-1,lookPointer=-1;
+    int flightPointer=-1,lookPointer=-1,afterburnerPointer=-1;
     float flightAnchorX=0,flightAnchorY=0,lookLastX=0,lookLastY=0;
     float stickX=0,stickY=0,cameraYaw=0,cameraPitch=0;
     float cameraYawTarget=0,cameraPitchTarget=0;
@@ -490,13 +490,13 @@ static int32_t onInput(android_app* app,AInputEvent* event){
     if(masked==AMOTION_EVENT_ACTION_DOWN||masked==AMOTION_EVENT_ACTION_POINTER_DOWN){
         int id=AMotionEvent_getPointerId(event,index);
         float x=AMotionEvent_getX(event,index),y=AMotionEvent_getY(event,index);
-        if(x>e->width*0.68f&&y>e->height*0.55f){e->afterburner=true;return 1;}
+        if(x>e->width*0.68f&&y>e->height*0.55f){e->afterburnerPointer=id;e->afterburner=true;return 1;}
+        if(x<e->width*0.30f&&y>e->height*0.82f){deployFlares(*e);return 1;}
         if(x<e->width*0.30f&&y>e->height*0.68f){firePlayerMissile(*e);return 1;}
-        if(x<e->width*0.30f&&y>e->height*0.43f){deployFlares(*e);return 1;}
         if(x>e->width*0.52f){
-            e->lookPointer=id;e->lookLastX=x;e->lookLastY=y;return 1;
+            if(e->lookPointer<0){e->lookPointer=id;e->lookLastX=x;e->lookLastY=y;}return 1;
         }
-        e->flightPointer=id;e->flightAnchorX=x;e->flightAnchorY=y;e->stickX=e->stickY=0;
+        if(e->flightPointer<0){e->flightPointer=id;e->flightAnchorX=x;e->flightAnchorY=y;e->stickX=e->stickY=0;}
         return 1;
     }
     if(masked==AMOTION_EVENT_ACTION_MOVE){
@@ -524,7 +524,7 @@ static int32_t onInput(android_app* app,AInputEvent* event){
         int id=(masked==AMOTION_EVENT_ACTION_CANCEL)?-1:AMotionEvent_getPointerId(event,index);
         if(id==-1||id==e->flightPointer){e->flightPointer=-1;e->stickX=e->stickY=0;}
         if(id==-1||id==e->lookPointer)e->lookPointer=-1;
-        if(masked==AMOTION_EVENT_ACTION_UP||masked==AMOTION_EVENT_ACTION_CANCEL)e->afterburner=false;
+        if(id==-1||id==e->afterburnerPointer){e->afterburnerPointer=-1;e->afterburner=false;}
         return 1;
     }
     return 1;
