@@ -71,27 +71,26 @@ func _make_box(label_text: String, pos: Vector3, size: Vector3, color: Color) ->
 func _build_aircraft() -> void:
 	plane = Node3D.new()
 	plane.name = "PlayerJet"
-	plane.position = Vector3(0, 0, 0)
+	plane.position = Vector3(0, 3, 0)
 	add_child(plane)
 
-	_add_aircraft_box("Fuselage", Vector3(0, 0, 0), Vector3(1.25, 1.15, 9.0), Color(0.67, 0.70, 0.73))
-	_add_aircraft_box("Nose", Vector3(0, 0.05, -5.0), Vector3(0.9, 0.9, 2.0), Color(0.78, 0.8, 0.82))
-	_add_aircraft_box("Left wing", Vector3(-3.2, -0.12, 0.6), Vector3(6.4, 0.22, 2.7), Color(0.52, 0.57, 0.62))
-	_add_aircraft_box("Tail wing", Vector3(0, 0.15, 3.7), Vector3(3.5, 0.18, 1.4), Color(0.52, 0.57, 0.62))
-	_add_aircraft_box("Vertical tail", Vector3(0, 0.9, 3.5), Vector3(0.22, 1.7, 1.5), Color(0.48, 0.53, 0.58))
-	_add_aircraft_box("Cockpit", Vector3(0, 0.72, -1.7), Vector3(0.85, 0.65, 1.8), Color(0.08, 0.22, 0.32))
+	var aircraft_resource := load("res://models/f-16_fighting_falcon_-_fighter_jet_-_free.glb")
+	if aircraft_resource is PackedScene:
+		var aircraft_model := aircraft_resource.instantiate() as Node3D
+		aircraft_model.name = "F16Model"
+		plane.add_child(aircraft_model)
+		aircraft_model.position = Vector3.ZERO
+		aircraft_model.scale = Vector3.ONE
+	else:
+		push_error("Could not load F-16 GLB model from res://models/")
 
 	camera = Camera3D.new()
 	camera.name = "ChaseCamera"
-	camera.position = Vector3(0, 5.5, 13)
+	camera.position = Vector3(0, 5.5, 15)
 	camera.rotation_degrees = Vector3(-12, 0, 0)
 	camera.fov = fov_values[fov_index]
 	plane.add_child(camera)
 	camera.current = true
-
-func _add_aircraft_box(label_text: String, pos: Vector3, size: Vector3, color: Color) -> void:
-	var part := _make_box(label_text, pos, size, color)
-	plane.add_child(part)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
