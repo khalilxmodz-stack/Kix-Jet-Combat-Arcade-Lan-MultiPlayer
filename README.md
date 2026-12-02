@@ -29,7 +29,7 @@ Lightweight Android arcade jet combat built with a custom C++17 engine, Android 
 ## HUD guide
 
 - **SPD / KMH:** airspeed in kilometres per hour.
-- **SPD%:** current speed as a percentage of the 255 km/h arcade maximum; the bar fills as speed increases.
+- **PCT:** current speed as a percentage of the arcade maximum; the progress bar fills as speed increases.
 - **ALT / M:** altitude above the game's reference level, in metres.
 - **G:** approximate acceleration load during a turn.
 - **MSL:** guided missiles remaining.
@@ -39,7 +39,7 @@ Lightweight Android arcade jet combat built with a custom C++17 engine, Android 
 - **LOCKING / LOCK:** target alignment progress and completed missile lock.
 - **WARN:** incoming training missile warning.
 - **FOV:** camera field of view. A lower number gives a narrower, more zoomed-in view; a higher number shows more surroundings.
-- **GEAR:** landing gear state. Lower it for landing; raise it after takeoff to reduce visual drag.
+- **GEAR:** landing gear state, shown as DOWN or UP. Lower it for landing; raise it after takeoff.
 - **Centre reticle:** aircraft forward reference.
 
 ## Airport, takeoff and landing
