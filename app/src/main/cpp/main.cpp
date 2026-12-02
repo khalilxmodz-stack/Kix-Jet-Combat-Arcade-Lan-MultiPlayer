@@ -120,11 +120,15 @@ struct Engine {
     EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
     GLuint program=0; GLint mvpLoc=-1,colorLoc=-1; int width=1,height=1; bool initialized=false;
     bool afterburner=false;
+    bool settingsOpen=false,crashed=false,landingGearDown=true;
     int flightPointer=-1,afterburnerPointer=-1;
+    int fovIndex=1;
+    const float fovOptions[4]={50.0f,62.0f,75.0f,88.0f};
+    float crashFlash=0;
     float flightAnchorX=0,flightAnchorY=0;
     float stickX=0,stickY=0;
-    Vec3 position{0,110,0}, velocity{0,0,-70};
-    float pitch=0,roll=0,yaw=0,speed=70,throttle=0.58f,gForce=1,flightTime=0;
+    Vec3 position{0,-11.0f,0}, velocity{0,0,0};
+    float pitch=0,roll=0,yaw=0,speed=0,throttle=0.58f,gForce=1,flightTime=0;
     Vec3 cameraPosition{0,117,23};
     float terrainCenterX=0,terrainCenterZ=0;
     Vec3 targetPosition{0,24,-180};
@@ -138,19 +142,20 @@ struct Engine {
     std::vector<GLfloat> terrain;
 };
 
+static float terrainHeight(float x,float z){
+    float da=sqrtf((x+170)*(x+170)+(z+110)*(z+110));
+    float db=sqrtf((x-230)*(x-230)+(z-190)*(z-190));
+    float ha=std::max(0.0f,1.0f-da/260.0f),hb=std::max(0.0f,1.0f-db/210.0f);
+    float rolling=2.2f*sinf(x*0.012f)*cosf(z*0.010f)+1.5f*sinf((x+z)*0.018f);
+    return -18.0f+rolling+ha*ha*34.0f+hb*hb*25.0f;
+}
 static void buildTerrain(Engine& e){
     // Rolling green terrain is regenerated around the aircraft during long flights.
     const int cells=100;
     const float step=18.0f,half=cells*step*0.5f;
     e.terrainCenterX=e.position.x;e.terrainCenterZ=e.position.z;
     const float startX=e.terrainCenterX-half,startZ=e.terrainCenterZ-half;
-    auto heightAt=[](float x,float z){
-        float da=sqrtf((x+170)*(x+170)+(z+110)*(z+110));
-        float db=sqrtf((x-230)*(x-230)+(z-190)*(z-190));
-        float ha=std::max(0.0f,1.0f-da/260.0f),hb=std::max(0.0f,1.0f-db/210.0f);
-        float rolling=2.2f*sinf(x*0.012f)*cosf(z*0.010f)+1.5f*sinf((x+z)*0.018f);
-        return -18.0f+rolling+ha*ha*34.0f+hb*hb*25.0f;
-    };
+    auto heightAt=[](float x,float z){return terrainHeight(x,z);};
     e.terrain.clear();e.terrain.reserve(cells*cells*18);
     for(int z=0;z<cells;z++)for(int x=0;x<cells;x++){
         float x0=startX+x*step,z0=startZ+z*step,x1=x0+step,z1=z0+step;
@@ -264,12 +269,21 @@ static void updateFlight(Engine& e,float dt){
     e.speed=smooth(e.speed,targetSpeed,e.afterburner?0.85f:0.42f,dt);
     Vec3 forward=forwardOf(e);
     e.velocity=forward*e.speed;
-    e.position=e.position+e.velocity*dt;
-    // Stable arcade altitude; pitch input changes the flight path.
-    e.position.y=clampf(e.position.y,28.0f,520.0f);
+    if(!e.crashed){
+        e.position.x+=e.velocity.x*dt;
+        e.position.z+=e.velocity.z*dt;
+        if(e.speed>58.0f)e.position.y+=forward.y*e.speed*dt;
+        float ground=terrainHeight(e.position.x,e.position.z);
+        if(e.position.y<ground+2.6f){
+            if(e.position.z>-520.0f&&e.position.z<520.0f&&fabsf(e.position.x)<17.0f&&e.landingGearDown&&e.speed<95.0f){
+                e.position.y=ground+4.0f;e.pitch=0;e.roll=0;e.speed=smooth(e.speed,0.0f,1.5f,dt);
+            }else{e.crashed=true;e.afterburner=false;e.speed=0;e.crashFlash=0;}
+        }
+    }
     float turnLoad=1.0f+fabsf(turnRate)*e.speed/32.0f;
     e.gForce=smooth(e.gForce,clampf(turnLoad,1.0f,8.0f),3.0f,dt);
     e.flightTime+=dt;
+    if(e.crashed)e.crashFlash+=dt;
     e.flareCooldown=std::max(0.0f,e.flareCooldown-dt);
     e.warningPulse+=dt;
     // A training target stays ahead and slightly offset from the player's flight path.
@@ -354,6 +368,12 @@ static void drawJet(Engine& e,const Mat4& vp){
     draw(e,TAIL,sizeof(TAIL)/sizeof(float)/3,mvp,0.35f,0.41f,0.46f);
     draw(e,CANOPY,sizeof(CANOPY)/sizeof(float)/3,mvp,0.035f,0.16f,0.22f);
     draw(e,ENGINE_NOZZLE,sizeof(ENGINE_NOZZLE)/sizeof(float)/3,mvp,0.13f,0.15f,0.17f);
+    if(e.landingGearDown){
+        const GLfloat gear[]={-0.12f,-0.12f,-0.2f,-0.12f,-1.05f,-0.2f,-0.34f,-1.05f,-0.2f,
+            0.12f,-0.12f,-0.2f,0.12f,-1.05f,-0.2f,0.34f,-1.05f,-0.2f,
+            0,-0.10f,1.15f,0,-0.95f,1.15f,0.18f,-0.95f,1.15f};
+        draw(e,gear,9,mvp,0.12f,0.13f,0.14f);
+    }
     if(e.afterburner){
         const GLfloat flame[]={-0.12f,-0.16f,1.65f,0.12f,-0.16f,1.65f,0,-0.18f,3.0f};
         draw(e,flame,3,mvp,1.0f,0.48f,0.08f);
@@ -382,6 +402,7 @@ static void addText(std::vector<GLfloat>& v,const char* text,float x,float y,flo
             case 'F': return 0x71; case 'E': return 0x79; case 'I': return 0x06;
             case 'V': return 0x1C; case 'U': return 0x3E;
             case 'H': return 0x76; case 'Y': return 0x6E;
+            case 'X': return 0x76; case '%': return 0x6D6; case 'Q': return 0x67;
             default: return 0;
         }
     };
@@ -426,6 +447,8 @@ static void drawHUD(Engine& e){
     addRect(lines,0.43f,-0.89f,0.22f,0.20f);
     addRect(lines,0.69f,-0.89f,0.25f,0.20f);
     addRect(lines,0.69f,-0.62f,0.25f,0.19f);
+    addRect(lines,-0.94f,0.82f,0.24f,0.12f); // settings
+    addRect(lines,-0.65f,-0.89f,0.25f,0.20f); // landing gear
     // Lock progress brackets around the central sight.
     if(e.lockProgress>0.01f){
         float w=0.12f+0.08f*e.lockProgress;
@@ -454,6 +477,8 @@ static void drawHUD(Engine& e){
     addText(labels,"FIRE",0.47f,-0.84f,0.075f);
     addText(labels,"BOOST",0.72f,-0.84f,0.075f);
     addText(labels,"FLARE",0.72f,-0.57f,0.075f);
+    addText(labels,"SET", -0.90f,0.85f,0.075f);
+    addText(labels,"GEAR",-0.63f,-0.84f,0.075f);
     drawVector(e,labels,ortho,0.22f,1.0f,0.72f,GL_LINES);
 
     std::vector<GLfloat> digits;
@@ -468,6 +493,8 @@ static void drawHUD(Engine& e){
     addRect(throttleBar,-0.88f,0.52f,0.12f,0.025f);
     float fill=clampf((e.speed-50.0f)/210.0f,0,1);
     addLine(throttleBar,-0.88f,0.535f,-0.88f+0.12f*fill,0.535f);
+    addRect(throttleBar,0.70f,-0.18f,0.24f,0.055f);
+    addLine(throttleBar,0.705f,-0.153f,0.705f+0.23f*clampf(e.speed/255.0f,0,1),-0.153f);
     if(e.afterburner){addLine(throttleBar,0.73f,-0.31f,0.92f,-0.31f);}
     drawVector(e,throttleBar,ortho,1.0f,0.62f,0.16f,GL_LINES);
 
@@ -475,6 +502,12 @@ static void drawHUD(Engine& e){
     addDigit(weaponDigits,e.missiles%10,-0.88f,-0.34f,0.09f);
     addDigit(weaponDigits,e.flares%10,-0.88f,-0.62f,0.09f);
     drawVector(e,weaponDigits,ortho,1.0f,0.72f,0.22f,GL_LINES);
+    std::vector<GLfloat> percentDigits;
+    int speedPct=(int)clampf(e.speed/255.0f*100.0f,0,100);
+    addDigit(percentDigits,(speedPct/100)%10,0.72f,-0.10f,0.085f);
+    addDigit(percentDigits,(speedPct/10)%10,0.78f,-0.10f,0.085f);
+    addDigit(percentDigits,speedPct%10,0.84f,-0.10f,0.085f);
+    drawVector(e,percentDigits,ortho,1.0f,0.72f,0.22f,GL_LINES);
     std::vector<GLfloat> rangeBox;addRect(rangeBox,0.70f,0.18f,0.24f,0.15f);
     int range=(int)(e.lockDistance/10.0f);
     addDigit(rangeBox,(range/100)%10,0.73f,0.21f,0.075f);
@@ -488,6 +521,24 @@ static void drawHUD(Engine& e){
     } else if(e.targetAlive&&e.lockProgress>0.02f){
         std::vector<GLfloat> locking;addText(locking,"LOCKING",-0.18f,0.27f,0.07f);
         drawVector(e,locking,ortho,1.0f,0.72f,0.18f,GL_LINES);
+    }
+    if(e.settingsOpen){
+        std::vector<GLfloat> panel;addRect(panel,-0.48f,0.12f,0.96f,0.55f);
+        addText(panel,"SETTINGS",-0.26f,0.57f,0.10f);
+        addText(panel,"FOV",-0.30f,0.40f,0.10f);
+        addText(panel,"TAP TO CHANGE",-0.36f,0.22f,0.075f);
+        drawVector(e,panel,ortho,0.95f,0.95f,0.95f,GL_LINES);
+        std::vector<GLfloat> fovDigits;int fov=(int)e.fovOptions[e.fovIndex];
+        addDigit(fovDigits,(fov/100)%10,-0.02f,0.38f,0.12f);
+        addDigit(fovDigits,(fov/10)%10,0.06f,0.38f,0.12f);
+        addDigit(fovDigits,fov%10,0.14f,0.38f,0.12f);
+        drawVector(e,fovDigits,ortho,0.95f,0.95f,0.95f,GL_LINES);
+    }
+    if(e.crashed){
+        std::vector<GLfloat> crash;addRect(crash,-0.40f,-0.12f,0.80f,0.30f);
+        addText(crash,"CRASH",-0.22f,0.08f,0.13f);
+        addText(crash,"TAP TO RESTART",-0.34f,-0.04f,0.075f);
+        drawVector(e,crash,ortho,1.0f,0.16f,0.12f,GL_LINES);
     }
     if(e.enemyMissile.active){
         std::vector<GLfloat> warning;
@@ -507,7 +558,7 @@ static void render(Engine& e,float dt){
     e.cameraPosition=e.cameraPosition+(desiredCamera-e.cameraPosition)*(1.0f-expf(-4.8f*dt));
     Vec3 target=e.position+forward*15.0f+up*1.2f;
     Mat4 view=lookAt(e.cameraPosition,target,up);
-    Mat4 proj=perspective(62.0f*DEG,(float)e.width/(float)e.height,0.1f,700.0f);
+    Mat4 proj=perspective(e.fovOptions[e.fovIndex]*DEG,(float)e.width/(float)e.height,0.1f,1800.0f);
     Mat4 vp=multiply(proj,view);
 
     glViewport(0,0,e.width,e.height);
@@ -518,6 +569,17 @@ static void render(Engine& e,float dt){
         12000,-25,-12000,12000,-25,12000,-12000,-25,12000};
     draw(e,ground,6,vp,0.16f,0.42f,0.12f);
     drawVector(e,e.terrain,vp,0.25f,0.58f,0.19f,GL_TRIANGLES);
+    // Long runway and centre markings for a visible take-off/landing starting point.
+    const GLfloat runway[]={-17,-15.2f,-560,17,-15.2f,-560,-17,-15.2f,560,
+        17,-15.2f,-560,17,-15.2f,560,-17,-15.2f,560};
+    draw(e,runway,6,vp,0.19f,0.20f,0.22f);
+    std::vector<GLfloat> runwayMarks;
+    for(int z=-520;z<540;z+=45){
+        const GLfloat mark[]={-0.65f,-15.05f,(float)z,0.65f,-15.05f,(float)z,
+            -0.65f,-15.05f,(float)z+20,0.65f,-15.05f,(float)z+20};
+        runwayMarks.insert(runwayMarks.end(),mark,mark+12);
+    }
+    drawVector(e,runwayMarks,vp,0.92f,0.92f,0.82f,GL_LINES);
     // Cloud bands move with the aircraft so the sky remains populated during flight.
     const GLfloat clouds[]={
       -260,150,-220,-210,150,-220,-240,150,-170,-210,150,-220,-180,150,-170,-240,150,-170,
@@ -565,6 +627,11 @@ static int32_t onInput(android_app* app,AInputEvent* event){
         int id=AMotionEvent_getPointerId(event,index);
         float x=AMotionEvent_getX(event,index),y=AMotionEvent_getY(event,index);
         // Only the three action buttons have fixed zones. The rest of the screen steers the jet.
+        float nx=x/(float)e->width,ny=y/(float)e->height;
+        if(e->crashed){e->crashed=false;e->landingGearDown=true;e->position={0,-11.0f,0};e->velocity={0,0,0};e->pitch=e->roll=e->yaw=0;e->speed=0;e->flightTime=0;e->targetAlive=true;e->targetPosition={0,24,-180};e->lockProgress=0;e->enemyMissile.active=false;return 1;}
+        if(nx<0.18f&&ny<0.13f){e->settingsOpen=!e->settingsOpen;return 1;}
+        if(e->settingsOpen){e->fovIndex=(e->fovIndex+1)%4;return 1;}
+        if(nx<0.40f&&ny>0.80f){e->landingGearDown=!e->landingGearDown;return 1;}
         if(y>e->height*0.84f&&x>e->width*0.84f){e->afterburnerPointer=id;e->afterburner=true;return 1;}
         if(y>e->height*0.84f&&x>e->width*0.70f&&x<e->width*0.84f){firePlayerMissile(*e);return 1;}
         if(y>e->height*0.71f&&y<=e->height*0.84f&&x>e->width*0.84f){deployFlares(*e);return 1;}
@@ -572,6 +639,7 @@ static int32_t onInput(android_app* app,AInputEvent* event){
         return 1;
     }
     if(masked==AMOTION_EVENT_ACTION_MOVE){
+        if(e->settingsOpen)return 1;
         if(e->flightPointer>=0){
             int i=findPointerIndex(event,e->flightPointer);
             if(i>=0){
