@@ -157,21 +157,58 @@ static void buildTerrain(Engine& e){
 }
 
 static bool initDisplay(Engine& e){
+    auto fail=[&](const char* stage){
+        EGLint err=eglGetError();
+        LOGE("EGL init failed at %s (error 0x%x)",stage,(unsigned int)err);
+        if(e.display!=EGL_NO_DISPLAY){
+            if(e.surface!=EGL_NO_SURFACE)eglDestroySurface(e.display,e.surface);
+            if(e.context!=EGL_NO_CONTEXT)eglDestroyContext(e.display,e.context);
+            eglTerminate(e.display);
+        }
+        e.display=EGL_NO_DISPLAY;e.surface=EGL_NO_SURFACE;e.context=EGL_NO_CONTEXT;
+        e.program=0;e.initialized=false;
+        return false;
+    };
     e.display=eglGetDisplay(EGL_DEFAULT_DISPLAY);
-    if(e.display==EGL_NO_DISPLAY||!eglInitialize(e.display,nullptr,nullptr))return false;
-    const EGLint attrs[]={EGL_RENDERABLE_TYPE,EGL_OPENGL_ES2_BIT,EGL_SURFACE_TYPE,EGL_WINDOW_BIT,
-        EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_DEPTH_SIZE,16,EGL_NONE};
-    EGLConfig config{};EGLint count=0;
-    if(!eglChooseConfig(e.display,attrs,&config,1,&count)||!count)return false;
+    if(e.display==EGL_NO_DISPLAY)return fail("eglGetDisplay");
+    if(!eglInitialize(e.display,nullptr,nullptr))return fail("eglInitialize");
+    const EGLint preferred[]={EGL_RENDERABLE_TYPE,EGL_OPENGL_ES2_BIT,EGL_SURFACE_TYPE,EGL_WINDOW_BIT,
+        EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_ALPHA_SIZE,8,EGL_DEPTH_SIZE,16,EGL_NONE};
+    const EGLint fallback[]={EGL_RENDERABLE_TYPE,EGL_OPENGL_ES2_BIT,EGL_SURFACE_TYPE,EGL_WINDOW_BIT,
+        EGL_RED_SIZE,5,EGL_GREEN_SIZE,6,EGL_BLUE_SIZE,5,EGL_DEPTH_SIZE,16,EGL_NONE};
+    EGLConfig configs[32]{};EGLint count=0;EGLConfig config=nullptr;
+    if(eglChooseConfig(e.display,preferred,configs,32,&count)&&count>0)config=configs[0];
+    if(!config&&eglChooseConfig(e.display,fallback,configs,32,&count)&&count>0)config=configs[0];
+    if(!config)return fail("eglChooseConfig");
+    EGLint nativeFormat=0;
+    if(!eglGetConfigAttrib(e.display,config,EGL_NATIVE_VISUAL_ID,&nativeFormat))return fail("eglGetConfigAttrib");
+    if(e.app&&e.app->window){
+        int32_t result=ANativeWindow_setBuffersGeometry(e.app->window,0,0,nativeFormat);
+        if(result!=0)LOGE("ANativeWindow_setBuffersGeometry returned %d",result);
+    }
     const EGLint ctx[]={EGL_CONTEXT_CLIENT_VERSION,2,EGL_NONE};
     e.context=eglCreateContext(e.display,config,EGL_NO_CONTEXT,ctx);
+    if(e.context==EGL_NO_CONTEXT)return fail("eglCreateContext");
     e.surface=eglCreateWindowSurface(e.display,config,e.app->window,nullptr);
-    if(e.context==EGL_NO_CONTEXT||e.surface==EGL_NO_SURFACE||!eglMakeCurrent(e.display,e.surface,e.surface,e.context))return false;
-    eglQuerySurface(e.display,e.surface,EGL_WIDTH,&e.width);eglQuerySurface(e.display,e.surface,EGL_HEIGHT,&e.height);
-    e.program=makeProgram();if(!e.program)return false;
-    e.mvpLoc=glGetUniformLocation(e.program,"uMVP");e.colorLoc=glGetUniformLocation(e.program,"uColor");
+    if(e.surface==EGL_NO_SURFACE)return fail("eglCreateWindowSurface");
+    if(!eglMakeCurrent(e.display,e.surface,e.surface,e.context))return fail("eglMakeCurrent");
+    eglQuerySurface(e.display,e.surface,EGL_WIDTH,&e.width);
+    eglQuerySurface(e.display,e.surface,EGL_HEIGHT,&e.height);
+    if(e.width<=0||e.height<=0)return fail("invalid surface size");
+    e.program=makeProgram();
+    if(!e.program)return fail("shader program");
+    e.mvpLoc=glGetUniformLocation(e.program,"uMVP");
+    e.colorLoc=glGetUniformLocation(e.program,"uColor");
+    if(e.mvpLoc<0||e.colorLoc<0)return fail("shader uniforms");
+    eglSwapInterval(e.display,1);
+    glViewport(0,0,e.width,e.height);
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDisable(GL_CULL_FACE);
-    glViewport(0,0,e.width,e.height);buildTerrain(e);e.initialized=true;return true;
+    glClearColor(0.34f,0.68f,0.88f,1.0f);
+    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+    if(!eglSwapBuffers(e.display,e.surface))return fail("initial eglSwapBuffers");
+    buildTerrain(e);e.initialized=true;
+    LOGE("Renderer ready: %dx%d, GLES2",e.width,e.height);
+    return true;
 }
 static void shutdownDisplay(Engine& e){
     e.initialized=false;
@@ -460,7 +497,7 @@ static void render(Engine& e,float dt){
     drawTargetAndWeapons(e,vp);
     drawJet(e,vp);
     glDisable(GL_DEPTH_TEST);drawHUD(e);glEnable(GL_DEPTH_TEST);
-    eglSwapBuffers(e.display,e.surface);
+    if(!eglSwapBuffers(e.display,e.surface))LOGE("eglSwapBuffers failed: 0x%x",(unsigned int)eglGetError());
 }
 
 static int findPointerIndex(AInputEvent* event,int pointerId){
@@ -537,7 +574,12 @@ static int32_t onInput(android_app* app,AInputEvent* event){
 static void onAppCmd(android_app* app,int32_t cmd){
     auto* e=static_cast<Engine*>(app->userData);if(!e)return;
     switch(cmd){
-        case APP_CMD_INIT_WINDOW:if(app->window&&!e->initialized&&!initDisplay(*e))LOGE("EGL init failed");break;
+        case APP_CMD_INIT_WINDOW:
+            if(app->window&&!e->initialized){
+                LOGE("APP_CMD_INIT_WINDOW received");
+                initDisplay(*e);
+            }
+            break;
         case APP_CMD_TERM_WINDOW:shutdownDisplay(*e);break;
         case APP_CMD_GAINED_FOCUS:break;
         default:break;
