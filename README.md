@@ -2,23 +2,29 @@
 
 A lightweight Android arcade jet-combat game powered by a custom C++ engine.
 
-## Flight prototype 0.2
+## Flight and combat prototype 0.3
 
 - Custom C++17 engine using Android NativeActivity and OpenGL ES 2.0
-- Improved low-poly fighter model: fuselage, swept wings, tail planes, vertical fin, canopy and engine nozzle
-- Smooth third-person chase camera with look-ahead
-- Arcade flight response: pitch, bank, coordinated turning and speed-dependent control authority
-- Speed simulation with throttle cruise and temporary afterburner boost
-- Approximate G-load indicator based on turn loading
-- Procedural island terrain, ocean and distant cloud banks
-- Minimal green flight HUD with speed, altitude, G meter, reticle and afterburner control
+- Low-poly fighter aircraft and smooth third-person chase camera
+- Independent touch camera-look control with smoothed orbit movement
+- Arcade pitch, bank, coordinated turning, speed and afterburner
+- Procedural island terrain and ocean
+- Flight HUD with speed, altitude, G-load, reticle and weapon indicators
+- Training target with nose-alignment and timed missile lock
+- Four guided player missiles with basic homing guidance
+- Limited flare counter with three-decoy deployment and cooldown
+- Periodic incoming enemy missile, proximity warning and flare distraction behavior
 - Landscape Android build for arm64-v8a and armeabi-v7a
 
-## Controls
+## Touch controls
 
-- Drag on the main screen to pitch and bank the aircraft.
-- Hold the lower-right HUD control to engage afterburner.
-- Release the screen to ease flight input back toward neutral.
+- **Left half:** drag to pitch and bank the aircraft.
+- **Upper/right half:** drag to look independently around the aircraft. Camera movement eases smoothly.
+- **Lower-right:** hold to engage afterburner.
+- **Lower-left, upper weapon button:** fire one guided missile. A valid target lock is required.
+- **Lower-left, bottom weapon button:** deploy a burst of three flares. Flares can distract a nearby incoming missile.
+
+The target is a built-in training target for testing the lock and missile loop. Missile guidance, countermeasures and warning logic are currently arcade prototypes, not realistic weapon simulations.
 
 ## Technology
 
@@ -43,10 +49,10 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`
 
 ## Roadmap
 
-1. Flight prototype, terrain and HUD
-2. Improved aerodynamic model, air brake and stall behavior
-3. Weapon systems: guns, missile lock and flares
-4. Additional aircraft and maps
+1. Flight and combat prototype
+2. Air brake, stall behavior and improved aerodynamic model
+3. Target selection, additional enemy aircraft and missile types
+4. More aircraft and maps
 5. LAN multiplayer
 
 ## Project
