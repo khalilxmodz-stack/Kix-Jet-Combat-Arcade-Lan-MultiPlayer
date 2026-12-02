@@ -1,35 +1,37 @@
-# KIX Jet Combat — Godot 4 project
+# KIX Jet Combat — Godot 4
 
-The Godot project lives in this folder alongside the original native C++ prototype. The C++ app is preserved and is not replaced.
+The Godot project lives in this folder alongside the original native C++ prototype. The C++ app is preserved.
 
-## Open the project
+## Current flight and combat features
 
-Open the `godot/` folder with Godot 4.4.1 or newer. The project uses the Compatibility renderer (OpenGL) for broad Android support.
-
-## Current F-16 flight prototype
-
-- Loads the F-16 GLB from `godot/models/`
-- Green terrain, distant hills, and a marked runway
-- Fixed-step flight simulation with throttle, speed, lift, pitch, roll and coordinated turning
-- Runway start, takeoff gate, ground-impact detection and basic runway landing checks
-- Left virtual joystick for aircraft control
-- Drag on the right side of the screen to orbit the chase camera independently
-- Throttle increase/decrease, landing gear, camera reset/FOV and restart controls
-- Live speed, altitude and throttle HUD
+- F-16 fighter model loaded from `godot/models/`
+- Distant chase camera with independent touch-look orbit and two chase distances
+- Large green terrain tile that follows the aircraft to create an endless-ground effect
+- Fixed airport runway with centre and edge markings
+- Improved flight model: acceleration, aerodynamic drag, speed-dependent lift, gravity, stall response, pitch, roll and coordinated turns
+- Enemy fighter AI that follows the player's flight path and launches guided missiles
+- Target acquisition and timed missile lock when the enemy is in front of the aircraft
+- Player guided missiles, enemy health and aircraft damage
+- Flares that divert incoming enemy missiles
+- Mobile HUD for speed, altitude, throttle, aircraft health and target lock
+- Touch controls for flight, throttle, landing gear, camera, missile launch, flares and restart
+- Basic takeoff, runway landing and ground-impact checks
 
 ## Mobile controls
 
-- **Left stick:** push up to raise the nose; left/right to bank and turn
-- **Right side drag:** look around the aircraft
-- **THROTTLE + / -:** change engine power
+- **Left virtual stick:** pitch and bank the aircraft
+- **Drag on the right half:** orbit the chase camera independently
+- **THROTTLE + / -:** increase or decrease engine power
 - **GEAR:** toggle landing gear
-- **RESET VIEW:** reset camera direction and cycle FOV
-- **RESTART FLIGHT:** restart after a crash or landing
+- **CAMERA VIEW:** change field of view and chase distance
+- **FIRE MISSILE:** launch after the target lock reaches 100%
+- **FLARES:** deploy countermeasures against incoming enemy missiles
+- **RESTART:** restart after landing or destruction
+
+## Android compatibility
+
+The Android export preset is configured for both `armeabi-v7a` (32-bit ARM) and `arm64-v8a`. The Compatibility renderer is used for broader device support.
 
 ## Validation
 
-The `.github/workflows/godot-check.yml` workflow imports the GLB and launches the main scene headlessly with Godot 4.4.1. This checks project/script loading, but does not replace testing on a real Android device.
-
-## Next development
-
-Missile lock, missile launch, flares, aircraft audio, improved world/terrain and Android APK export are still to be implemented.
+GitHub Actions imports the project and exports the Android debug APK. A successful automated export confirms the project can be imported and packaged; it does not replace testing on a physical phone. Flight balance, touch layout and performance still need real-device playtesting.
