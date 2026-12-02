@@ -18,11 +18,15 @@ A lightweight Android arcade jet-combat game powered by a custom C++ engine.
 
 ## Touch controls
 
-- **Left half:** drag to pitch and bank the aircraft.
-- **Upper/right half:** drag to look independently around the aircraft. Camera movement eases smoothly.
-- **Lower-right:** hold to engage afterburner.
-- **Lower-left, upper weapon button:** fire one guided missile. A valid target lock is required.
-- **Lower-left, bottom weapon button:** deploy a burst of three flares. Flares can distract a nearby incoming missile.
+The HUD now draws the touch zones directly over the game:
+
+- **Lower-left joystick (MOVE):** drag up/down to pitch and left/right to bank.
+- **Right side (LOOK):** drag in the open area to orbit the chase camera around the aircraft.
+- **FIRE button:** launch a guided missile after the training target is locked.
+- **BOOST button:** hold for afterburner.
+- **FLARE button:** deploy three decoys to distract a nearby incoming missile.
+
+The camera follows behind and above the aircraft with smooth movement. The training island is now a broad green landscape beneath the flight path. Speed, altitude, G-load and weapon counts remain visible in the HUD.
 
 The target is a built-in training target for testing the lock and missile loop. Missile guidance, countermeasures and warning logic are currently arcade prototypes, not realistic weapon simulations.
 
